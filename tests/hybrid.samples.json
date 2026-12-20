@@ -1,0 +1,93 @@
+[
+  {
+    "command": "给我生成一个商标",
+    "steps": [
+      {
+        "command": "生成一个商标",
+        "plan": {
+          "add": "logo"
+        },
+        "params": {
+          "text": "Forma",
+          "motif": "fold",
+          "fill": "blue",
+          "size": 48
+        },
+        "target": null
+      }
+    ],
+    "model": "deepseek-flash",
+    "adapter": "layout-studio-frontend",
+    "tokens": 851
+  },
+  {
+    "command": "给我做一个绿色胶囊按钮，文字为「预约演示」，再给这个按钮加上2px蓝色边框",
+    "steps": [
+      {
+        "command": "生成一个按钮",
+        "plan": {
+          "add": "button"
+        },
+        "params": {
+          "text": "预约演示",
+          "variant": "pill",
+          "fill": "emerald"
+        },
+        "target": null
+      },
+      {
+        "command": "加上边框",
+        "plan": {
+          "selected": {
+            "border": true
+          }
+        },
+        "params": {
+          "border": true,
+          "borderWidth": 2,
+          "borderColor": "#2563eb"
+        },
+        "target": null
+      }
+    ],
+    "model": "deepseek-flash",
+    "adapter": "layout-studio-frontend",
+    "tokens": 891
+  },
+  {
+    "command": "请把整页重新设计成产品落地页，主色换成紫色，主标题改为星河协作",
+    "steps": [
+      {
+        "command": "生成产品落地页",
+        "plan": {
+          "layout": "landing"
+        },
+        "params": {},
+        "target": null
+      },
+      {
+        "command": "主色换成紫色",
+        "plan": {
+          "theme": {
+            "accent": "violet"
+          }
+        },
+        "params": {},
+        "target": null
+      },
+      {
+        "command": "主标题改为星河协作",
+        "plan": {
+          "heading": {
+            "text": "星河协作"
+          }
+        },
+        "params": {},
+        "target": null
+      }
+    ],
+    "model": "deepseek-flash",
+    "adapter": "layout-studio-frontend",
+    "tokens": 867
+  }
+]

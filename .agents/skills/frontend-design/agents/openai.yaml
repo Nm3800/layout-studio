@@ -1,0 +1,4 @@
+interface:
+  display_name: "Layout Studio 前端设计"
+  short_description: "面向 Layout Studio 的中文界面设计、组件生成与精准布局调整"
+  default_prompt: "使用 $frontend-design 根据选区生成一组风格统一、可继续拖拽的界面组件。"

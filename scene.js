@@ -21,6 +21,14 @@
   };
   const TEXT_SIZES = { sm: { px: 14, md: 14, line: 1.6 }, base: { px: 16, md: 16, line: 1.65 }, lg: { px: 16, md: 18, line: 1.6 } };
 
+  // 字号独立于 H1–H4。旧场景沿用默认值，调大/调小在两个断点各自的字号上增减。
+  const FONT_MIN = 8, FONT_MAX = 160;
+  function fontSizes(node) {
+    const token = node.type === 'Heading' ? HEADING_TOKENS[prop(node,'level')] : TEXT_SIZES[prop(node,'size')];
+    const { fontSize, mobileFontSize } = node.props;
+    return { desktop: fontSize ?? token.md, mobile: mobileFontSize ?? fontSize ?? token.base ?? token.px };
+  }
+
   const ACCENTS = {
     blue: { label: '蓝', light: { accent: '#2563eb', fg: '#ffffff' }, dark: { accent: '#60a5fa', fg: '#0b1220' } },
     violet: { label: '紫', light: { accent: '#7c3aed', fg: '#ffffff' }, dark: { accent: '#a78bfa', fg: '#1a1033' } },
@@ -54,6 +62,7 @@
     Grid: { cols: 3, gap: 4, pad: 0, surface: 'none', maxW: 'full' },
     Heading: { text: '标题文字', level: 2, align: 'left', tone: 'default', weight: 'medium' },
     Text: { text: '这里是一段说明文字。', size: 'base', tone: 'default', align: 'left', weight: 'normal' },
+    Logo: { text:'叠光', motif:'fold', fill:'indigo', size:48 },
     Button: { text: '按钮', variant: 'primary', width: 'hug' },
     Input: { label: '字段标签', placeholder: '请输入' },
     Image: { src: '', alt: '图片', ratio: '16:9' },
@@ -61,7 +70,7 @@
     Divider: {},
   };
 
-  const TYPE_LABELS = { Stack: '堆叠容器', Grid: '网格', Heading: '标题', Text: '正文', Button: '按钮', Input: '输入框', Image: '图片', Badge: '徽章', Divider: '分隔线' };
+  const TYPE_LABELS = { Stack: '堆叠容器', Grid: '网格', Heading: '标题', Text: '正文', Button: '按钮', Logo:'商标', Input: '输入框', Image: '图片', Badge: '徽章', Divider: '分隔线' };
   const CONTAINERS = { Stack: true, Grid: true };
 
   function resolveTheme(theme) {
@@ -171,12 +180,17 @@
         return n('Button', { text: opts.text || '按钮', variant: opts.variant || 'primary', width: 'hug' });
       case 'Input':
         return n('Input', { label: opts.label || '字段标签', placeholder: opts.placeholder || '请输入' });
+      case 'Logo': return n('Logo', {text:opts.text ?? '叠光'});
       case 'Image':
         return n('Image', { src: opts.src || '', alt: opts.alt || '图片', ratio: opts.ratio || '16:9' });
       case 'Badge':
         return n('Badge', { text: opts.text || '新标签', tone: opts.tone || 'accent' });
       case 'Divider':
         return n('Divider', {});
+      case 'Login':
+      case 'Signup':
+      case 'Search':
+        return frontendBlock(kind.toLowerCase());
       default:
         throw new Error('未知组件类型：' + kind);
     }
@@ -252,7 +266,7 @@
       if (w > pw) w = pw;
       if (pullIn && x > 0 && x + w > pw) x = Math.max(0, pw - w);
       const minX = w > 48 ? -(w - 48) : 0;
-      const maxX = Math.max(minX, pw - 48);
+      const maxX = Math.max(minX, pw - Math.min(48, w));
       x = Math.max(minX, Math.min(maxX, x));
     }
     return { x: x, y: Math.round(rec.y || 0), w: w, z: rec.z || 0 };
@@ -280,6 +294,32 @@
     }, parentW, true);
   }
 
+  // 跨出原容器时仅切换渲染坐标系，保留原图层树，取消自由定位即可复位。
+  function onCanvas(node, bp) {
+    const p = node.props || {};
+    if (!p.free) return false;
+    const fb = p.freeBy || {};
+    const rec = bp && (fb[bp] || BP_ORDER.map(k => fb[k]).find(Boolean));
+    return rec ? !!rec.canvas : !!p.canvas;
+  }
+
+  function renderRoot(scene, bp) {
+    const detached = [];
+    function project(node) {
+      if (!node.children) return node;
+      const children = [];
+      for (const child of node.children) {
+        if (child.props.hidden) continue;
+        const dest = node !== scene.root && onCanvas(child, bp) ? detached : children;
+        dest.push(project(child));
+      }
+      return { ...node, children };
+    }
+    const root = scene.root.children ? project(scene.root) : {...scene.root, children:[]};
+    root.children.push(...detached);
+    return root;
+  }
+
   // 生成写入某断点摆放记录的 update_props 补丁（同时镜像到顶层 x/y/w/z 作为主记录）
   function freePatch(node, bp, rec, parentW) {
     const p = (node && node.props) || {};
@@ -289,8 +329,10 @@
     const r = { x: Math.round(rec.x || 0), y: Math.round(rec.y || 0), w: Math.max(0, Math.round(rec.w || 0)) };
     if (parentW > 0) r.pw = Math.round(parentW);
     if (z) r.z = z;
+    const canvas = rec.canvas ?? onCanvas(node, bp);
+    if (canvas) r.canvas = true;
     fb[bp] = r;
-    return { free: true, x: r.x, y: r.y, w: r.w, z: z || 1, freeBy: fb };
+    return { free: true, x: r.x, y: r.y, w: r.w, z: z || 1, freeBy: fb, ...(canvas || p.canvas ? { canvas } : {}) };
   }
 
   /* ------------------------------------------------------------------ *
@@ -307,9 +349,9 @@
   // z 控制叠放层级（大在上）；freeBy 按断点分别保存摆放记录 {desktop|tablet|mobile:{x,y,w,pw,z?}}，由编辑器自动维护
   const vFreeRec = (v, path) => {
     if (!isObj(v)) return path + ' 必须是对象';
-    const checks = { x: vInt(-4000, 8000), y: vInt(-4000, 8000), w: vInt(0, 4000), z: vInt(0, 9999), pw: vInt(0, 4000) };
+    const checks = { canvas: vBool, x: vInt(-4000, 8000), y: vInt(-4000, 8000), w: vInt(0, 4000), z: vInt(0, 9999), pw: vInt(0, 4000) };
     for (const k of Object.keys(v)) {
-      if (!checks[k]) return path + ' 不支持字段 ' + k;
+      if (!Object.hasOwn(checks,k)) return path + ' 不支持字段 ' + k;
       const e = checks[k](v[k], path + '.' + k);
       if (e) return e;
     }
@@ -325,7 +367,95 @@
     }
     return null;
   };
-  const FREE_SPEC = { free: vBool, x: vInt(-4000, 8000), y: vInt(-4000, 8000), w: vInt(0, 4000), z: vInt(0, 9999), freeBy: vFreeBy };
+  const BORDER_COLORS = { 蓝:'#2563eb', 绿:'#059669', 紫:'#7c3aed', 橙:'#ea580c', 红:'#dc2626', 黑:'#17181c', 白:'#ffffff', 灰:'#94a3b8', 黄:'#eab308' };
+  const BUTTON_COLORS = { auto:'跟随主题', blue:'蓝色', violet:'紫色', emerald:'绿色', rose:'玫红', amber:'橙色' };
+  function buttonStyle(p) {
+    if (!p.fill || p.fill==='auto' || !Object.hasOwn(ACCENTS,p.fill)) return {};
+    const fill = ACCENTS[p.fill].light.accent;
+    if (p.variant==='secondary') return {color:fill, borderColor:fill};
+    if (p.variant==='ghost') return {color:fill};
+    if (p.variant==='soft') return {color:fill,background:fill+'14'};
+    if (p.variant==='gradient') return {background:'linear-gradient(115deg,'+fill+',#182339)',color:'#fff'};
+    return {background:fill,color:'#fff'};
+  }
+  function borderStyle(p) {
+    return p.border ? (p.borderWidth || 1) + 'px solid ' + (p.borderColor || 'var(--text)') : '0';
+  }
+  // 只从内置几何图案和经过校验的设计参数生成 SVG。模型不能注入 SVG 标记。
+  const MARKS = {
+    fold: { name:'折纸', shape:'<path d="M4 17 33 2l26 14-29 15Z"/><path opacity=".64" d="M4 17v29l26 16V31Z"/><path d="m34 35 25-13v23L34 59Z"/><path fill="#fff" opacity=".22" d="m4 17 26 14v16Z"/>' },
+    bloom: { name:'花瓣', shape:Array.from({length:8},(_,i)=>'<path transform="rotate('+45*i+' 32 32)" opacity="'+(i%2?'.72':'1')+'" d="M31 27C16 17 25 3 38 2c6 9 5 20-7 25Z"/>').join('') },
+    orbit: { name:'星环', shape:'<g transform="rotate(-36 32 32)"><ellipse cx="32" cy="32" rx="32" ry="11" fill="none" stroke="currentColor" stroke-width="5"/><ellipse cx="32" cy="32" rx="11" ry="29" fill="none" stroke="currentColor" stroke-width="5" opacity=".62"/><circle cx="32" cy="32" r="6"/></g><circle cx="53" cy="13" r="6"/>' },
+    peak: { name:'山峰', shape:'<path d="m1 55 27-48 9 16-18 32Z"/><path d="m24 55 19-34 20 34H50l-7-13-7 13Z" opacity=".72"/><circle cx="51" cy="12" r="6"/>' },
+    spark: { name:'星芒', shape:'<path d="M27 4C31 23 35 28 54 34 35 39 31 44 27 63 22 44 18 39 0 34 18 28 22 23 27 4Z"/><path opacity=".6" d="M51 0Q53 11 64 13 53 15 51 26 49 15 38 13 49 11 51 0"/>' },
+    wave: { name:'水波', shape:[0,14,28].map((y,i)=>'<path opacity="'+(1-i*.2)+'" transform="translate(0 '+y+')" d="M2 17Q15 2 32 13T62 9V20Q49 33 32 23T2 28Z"/>').join('') }
+  };
+  const MARK_COLORS = {indigo:'#514adb', ink:'#171b2a', blue:'#2563eb', violet:'#783ce2', emerald:'#00866b', amber:'#df6500', rose:'#db3255', white:'#ffffff'};
+  function logoSvg(props) {
+    const p = {...NODE_DEFAULTS.Logo,...props};
+    const mark = Object.hasOwn(MARKS,p.motif) ? MARKS[p.motif] : MARKS.fold;
+    const fill = Object.hasOwn(MARK_COLORS,p.fill) ? MARK_COLORS[p.fill] : MARK_COLORS.indigo;
+    const label = String(p.text || '').trim().slice(0,40);
+    const units = Array.from(label).reduce((sum,c)=>sum+(/[^\x00-\xff]/.test(c)?1:/[ilI .1]/.test(c)?.32:/[MW@]/.test(c)?.97:.62),0);
+    const width = label ? 83+Math.ceil(units*37) : 64;
+    const size = Math.max(18,Math.min(128,Number(p.size)||48));
+    const text = label.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replace(/[\x00-\x1f]/g,' ');
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+Math.round(width*size/64)+'" height="'+size+'" viewBox="0 0 '+width+' 64" fill="'+fill+'" color="'+fill+'">'+
+      '<g transform="translate(2 2) scale(.9375)">'+mark.shape+'</g>'+
+      (text?'<text x="77" y="45" font-family="Inter,Segoe UI,Microsoft YaHei,sans-serif" font-size="37" font-weight="700" letter-spacing="-.8" textLength="'+Math.round(units*37)+'" lengthAdjust="spacingAndGlyphs">'+text+'</text>':'')+'</svg>';
+  }
+  function logoSource(props) {
+    return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(logoSvg(props));
+  }
+  function brandName(scene,selectedId) {
+    const selection = findNode(scene,selectedId)?.node;
+    for (const n of [selection,...collectNodes(scene.root,n=>n.type==='Heading'||n.type==='Logo')]) {
+      if (!n || !['Heading','Logo'].includes(n.type)) continue;
+      const text = n.props.text?.replace(/[®™©]/g,'').trim();
+      if (text && text.length<=16 && !/[。！？、，]/.test(text) && !/^(卡片标题|新的标题|区块标题|横向容器)$/.test(text)) return text;
+    }
+    return '叠光';
+  }
+  function logoRule(scene, cmd, selectedId) {
+    const selected = findNode(scene,selectedId)?.node;
+    const named = /商标|徽标|品牌标[志识记]|标志|字标|图标|logo/i.test(cmd);
+    if ((!named && selected?.type!=='Logo') || /注册商标|商标注册|申请|查询|什么是|删除|锁定|隐藏|复制|边框|上移|下移/.test(cmd)) return null;
+    const create = named && /生成|做|创建|设计|来[一几两三]?个|加|插入|画|新建|需要|想要|制作|新增|放|补|^(?:请)?给我一?个/.test(cmd) &&
+      !/放大|加大|改成|改为|换成|换为/.test(cmd);
+    const symbol = /图标|纯图形|不要文字|不带文字|去掉文字|只要图形/.test(cmd);
+    const quoted = cmd.match(/[「“"『](.+?)[」”"』]/);
+    const title = quoted?.[1] || cmd.match(/(?:商标|标志|logo|品牌|字标)(?:的)?(?:名称|文字|名字|名|文案)(?:为|是|改成|改为|换成|换为|叫)\s*(.+)$/i)?.[1]
+      || cmd.match(/(?:叫做?|名为|为|用|给)([^，。]{1,24}?)(?:的(?:品牌)?(?:商标|logo|标志)|做一个商标|设计一个商标)$/i)?.[1];
+    const patch = {};
+    if (symbol) patch.text='';
+    else if (title && !/生成|做一|设计|画一个|^我一?个/.test(title)) patch.text=title.trim();
+    const motif = [['花朵|花瓣|植物','bloom'],['星环|轨道|行星','orbit'],['折纸|几何|立方','fold'],['山峰|山形|雪山|高山','peak'],['星芒|星形|星星','spark'],['波浪|水波|海浪','wave']].find(([re])=>new RegExp(re).test(cmd));
+    if (motif) patch.motif=motif[1];
+    const fill = [['蓝色|蓝调','blue'],['紫色','violet'],['绿色|青绿','emerald'],['橙色','amber'],['玫红|红色','rose'],['黑色|墨色','ink'],['白色','white']].find(([re])=>new RegExp(re).test(cmd));
+    if (fill) patch.fill=fill[1];
+    const size = cmd.match(/(\d{1,3})\s*(?:px|像素)/i);
+    if (size) patch.size=Number(size[1]);
+    if (!create && selected?.type==='Logo' && /放大|大一点|缩小|小一点/.test(cmd)) patch.size=Math.max(18,Math.min(128,prop(selected,'size')+(/缩小|小一点/.test(cmd)?-8:8)));
+    if (create || /^(?:一个)?(?:商标|图标|logo|品牌标志)$/i.test(cmd)) {
+      const count = cmd.match(/([两二三四五六2-6])[枚种款个]/)?.[1];
+      const n = Number(count)||('一二三四五六'.indexOf(count==='两'?'二':count)+1)||(/几个|几种|几款|多款/.test(cmd)?3:1);
+      const ops = [];
+      for (let i=0; i<n; i++) {
+        const r=frontendOps(scene,{add:symbol?'icon':'logo',label:patch.text, ...patch,
+          motif:patch.motif || Object.keys(MARKS)[(i+(symbol?4:0))%6]},selectedId);
+        r.ops[0].index+=i;
+        ops.push(r.ops[0]);
+      }
+      return done(ops,'已生成 '+n+' 个'+(symbol?'图标':'商标')+'，可拖动或在属性面板修改',{selectId:ops[0].node.id});
+    }
+    if (Object.keys(patch).length && (named || selected?.type==='Logo') && !/按钮|标题|页面|主题|正文|输入框|卡片/.test(cmd))
+      return frontendOps(scene,{logo:patch},selectedId,cmd);
+    return null;
+  }
+
+  const FREE_SPEC = { canvas: vBool, border: vBool, borderWidth: vInt(1,12),
+    borderColor: (v,path) => typeof v==='string' && /^#[a-f0-9]{6}$/i.test(v) ? null : path+' 需要六位十六进制颜色',
+    free: vBool, x: vInt(-4000, 8000), y: vInt(-4000, 8000), w: vInt(0, 4000), z: vInt(0, 9999), freeBy: vFreeBy };
 
   const SPECS = {
     Stack: {
@@ -347,6 +477,8 @@
     Heading: {
       text: vStr(300, true),
       level: vInt(1, 4),
+      fontSize: vInt(FONT_MIN, FONT_MAX),
+      mobileFontSize: vInt(FONT_MIN, FONT_MAX),
       align: vEnum(['left', 'center']),
       tone: vEnum(['default', 'muted', 'accent']),
       weight: vEnum(['normal', 'medium', 'bold']),
@@ -354,13 +486,17 @@
     Text: {
       text: vStr(600, true),
       size: vEnum(['sm', 'base', 'lg']),
+      fontSize: vInt(FONT_MIN, FONT_MAX),
+      mobileFontSize: vInt(FONT_MIN, FONT_MAX),
       tone: vEnum(['default', 'muted', 'accent']),
       align: vEnum(['left', 'center']),
       weight: vEnum(['normal', 'medium', 'bold']),
     },
+    Logo: { text:vStr(40,true), motif:vEnum(Object.keys(MARKS)), fill:vEnum(Object.keys(MARK_COLORS)), size:vInt(18,128) },
     Button: {
       text: vStr(80, true),
-      variant: vEnum(['primary', 'secondary', 'ghost']),
+      fill: vEnum(Object.keys(BUTTON_COLORS)),
+      variant: vEnum(['primary', 'secondary', 'ghost', 'gradient', 'pill', 'soft', 'black', 'danger']),
       width: vEnum(['hug', 'full']),
     },
     Input: {
@@ -378,7 +514,8 @@
     },
     Divider: {},
   };
-  for (const k of Object.keys(SPECS)) Object.assign(SPECS[k], FREE_SPEC);
+  // 两个标记都是可选字段。旧版 v1 场景没有这些字段时，正常显示且可编辑。
+  for (const k of Object.keys(SPECS)) Object.assign(SPECS[k], FREE_SPEC, { locked: vBool, hidden: vBool });
 
   const ROOT_SPEC = {
     gap: vInt(0, 10),
@@ -395,7 +532,7 @@
     const errors = [];
     if (!isObj(props)) { errors.push(ctx + ' 的 props 必须是对象'); return errors; }
     for (const key of Object.keys(props)) {
-      if (!spec[key]) { errors.push(ctx + ' 不支持属性 ' + key); continue; }
+      if (!Object.hasOwn(spec,key)) { errors.push(ctx + ' 不支持属性 ' + key); continue; }
       const err = spec[key](props[key], ctx + '.' + key);
       if (err) errors.push(err);
     }
@@ -500,6 +637,22 @@
   function applyOne(draft, raw, idx) {
     const tag = '第 ' + (idx + 1) + ' 个 op：';
     if (!isObj(raw) || typeof raw.op !== 'string') throw new Error(tag + '必须是带 op 字段的对象');
+    // 锁定保护整个子树，包含键盘、本地指令与模型生成的操作。
+    const checkLock = (id) => {
+      const locked = findPath(draft, id).find((n) => n.props.locked);
+      if (!locked) return;
+      const unlock = raw.op === 'update_props' && locked.id === raw.id &&
+        isObj(raw.patch) && Object.keys(raw.patch).length === 1 && raw.patch.locked === false;
+      if (!unlock) throw new Error(tag + '图层已锁定，请先解锁');
+    };
+    if (raw.op === 'move_node' || raw.op === 'add_node') checkLock(raw.parentId);
+    if (['remove_node', 'move_node', 'update_props', 'convert_node'].includes(raw.op)) checkLock(raw.id);
+    if (raw.op === 'remove_node' || raw.op === 'move_node') {
+      const info = findNode(draft, raw.id);
+      if (info && collectNodes(info.node, (n) => n.props.locked).length) {
+        throw new Error(tag + '容器内有锁定的图层，请先解锁');
+      }
+    }
     switch (raw.op) {
       case 'add_node': {
         const parentInfo = findNode(draft, raw.parentId);
@@ -549,6 +702,10 @@
         const spec = specFor(info.node, info.isRoot);
         if (!spec) throw new Error(tag + '该节点没有可更新属性');
         const merged = Object.assign({}, info.node.props, raw.patch);
+        if (info.node.type === 'Heading' || info.node.type === 'Text') {
+          // 选择预设或重置字号时清除覆盖值，保存的场景仍只包含整数。
+          for (const key of ['fontSize','mobileFontSize']) if (raw.patch[key] === null) delete merged[key];
+        }
         const errs = validateProps(merged, spec, (info.isRoot ? '根页面' : info.node.type));
         if (errs.length) throw new Error(tag + errs[0]);
         info.node.props = merged;
@@ -587,8 +744,8 @@
         if (!isObj(raw.patch)) throw new Error(tag + 'set_theme 需要 patch 对象');
         const allowed = { accent: ACCENTS, mode: MODES, radius: RADII, font: FONTS };
         for (const k of Object.keys(raw.patch)) {
-          if (!allowed[k]) throw new Error(tag + '主题不支持字段 ' + k);
-          if (!allowed[k][raw.patch[k]]) throw new Error(tag + '主题字段 ' + k + ' 的值不合法');
+          if (!Object.hasOwn(allowed,k)) throw new Error(tag + '主题不支持字段 ' + k);
+          if (!Object.hasOwn(allowed[k],raw.patch[k])) throw new Error(tag + '主题字段 ' + k + ' 的值不合法');
         }
         draft.theme = Object.assign({}, draft.theme, raw.patch);
         break;
@@ -702,12 +859,129 @@
     });
   }
 
+  // 用简单的几何图形生成模板插画。图片与用户上传的图片使用同一种数据格式，可替换、可离线导出。
+  function artwork(id) {
+    const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
+    let svg;
+    if (id === 'portfolio') {
+      // 一组沿环形轨迹扭转的薄片
+      const fins = repeat(96, (i) => {
+        const a = i * Math.PI / 48;
+        const x = (400 + Math.cos(a) * 203).toFixed(1);
+        const y = (300 + Math.sin(a) * 125).toFixed(1);
+        return '<ellipse cx="' + x + '" cy="' + y + '" rx="76" ry="151" transform="rotate(' +
+          (i * 5.625 - 62) + ' ' + x + ' ' + y + ')" />';
+      });
+      svg = `<defs>
+        <linearGradient id="sky" x2=".7" y2="1"><stop stop-color="#c6d4ff"/><stop offset="1" stop-color="#eef2ff"/></linearGradient>
+        <linearGradient id="blue" x2="1" y2=".18"><stop stop-color="#04054b"/><stop offset=".31" stop-color="#0d15c8"/><stop offset=".74" stop-color="#274fff"/><stop offset=".96" stop-color="#749aff"/><stop offset="1" stop-color="#c2d6ff"/></linearGradient>
+        <radialGradient id="shadow"><stop stop-color="#192283" stop-opacity=".48"/><stop offset="1" stop-color="#3145d3" stop-opacity="0"/></radialGradient>
+      </defs><rect width="800" height="600" fill="url(#sky)"/>
+      <ellipse cx="409" cy="516" rx="305" ry="52" fill="url(#shadow)"/>
+      <g transform="rotate(-27 400 300) translate(32 20) scale(.92)" fill="url(#blue)" stroke="#b7caff" stroke-width="1.4">${fins}</g>`;
+    } else if (id === 'print') {
+      svg = `<defs>
+        <linearGradient id="studio" x2="1" y2="1"><stop stop-color="#faf7ef"/><stop offset="1" stop-color="#c2b9a9"/></linearGradient>
+        <linearGradient id="paper" x2="1" y2=".6"><stop stop-color="#ff763b"/><stop offset=".55" stop-color="#ff4c13"/><stop offset="1" stop-color="#ec330d"/></linearGradient>
+        <linearGradient id="spine"><stop stop-color="#6c190e" stop-opacity=".55"/><stop offset=".25" stop-color="#fff" stop-opacity=".28"/><stop offset=".7" stop-opacity=".08"/><stop offset="1" stop-opacity="0"/></linearGradient>
+        <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter>
+      </defs><rect width="800" height="600" fill="url(#studio)"/>
+      <g transform="translate(399 293) rotate(-14) skewX(-5) scale(.90 .82) translate(-196 -265)">
+      <rect x="22" y="32" width="404" height="544" fill="#372013" opacity=".54" filter="url(#blur)"/>
+      <path d="M0 0H392L405 21V549H12L0 530Z" fill="#832310"/>
+      <path d="M392 2L403 21V548L392 530ZM3 531H392L403 548H15Z" fill="#fff1da"/>
+      <rect width="392" height="530" fill="url(#paper)"/><rect width="23" height="530" fill="url(#spine)"/>
+      <g fill="#221c17" font-family="Arial,sans-serif">
+      <text x="24" y="114" font-weight="bold" font-size="132" letter-spacing="-10">Offset</text>
+      <path d="M28 140H372M28 479H372" stroke="#221c17" stroke-width="2"/>
+      <g transform="translate(201 309)">${repeat(28, (i) => '<ellipse cy="-82" rx="12" ry="72" transform="rotate(' + (i * 360 / 28).toFixed(2) + ')"/>')}</g>
+      <text x="28" y="509" font-size="16">Forms in Motion</text><text x="306" y="509" font-size="16">Vol. 04</text></g></g>`;
+    } else if (id === 'event') {
+      svg = `<rect width="800" height="600" fill="#20194c"/><g stroke="#b4ffad" fill="none" stroke-width="4" transform="translate(400 300)">${repeat(50, (i) => '<rect x="-300" y="-190" width="600" height="380" rx="110" transform="rotate(' + (i * 3) + ') scale(' + (1.3 - i * .018).toFixed(3) + ')"/>')}</g>`;
+    } else {
+      svg = `<defs><linearGradient id="sunset" x2="0" y2="1"><stop stop-color="#9ab9d2"/><stop offset="1" stop-color="#ffe6c3"/></linearGradient></defs>
+        <rect width="800" height="600" fill="url(#sunset)"/><circle fill="#fff1ca" cx="523" cy="230" r="77"/>
+        <path fill="#94ad9c" d="M0 333Q100 144 390 297Q600 396 800 215V600H0Z"/>
+        <path fill="#487b70" d="M0 392Q176 429 491 304Q681 233 800 315V600H0Z"/>
+        <path fill="#173e3e" d="M0 338Q190 245 487 398Q670 491 800 353V600H0Z"/>`;
+    }
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">' + svg + '</svg>');
+  }
+
+  function templatePortfolio() {
+    return mk({ accent: 'blue', mode: 'light', radius: 'md', font: 'sans' }, () => {
+      const navigation = h('Stack', { direction: 'row', justify: 'between', align: 'center', gap: 2 }, [
+        h('Heading', { text: 'Forma®', level: 3, weight: 'bold' }),
+        h('Stack', { direction: 'row', align: 'center', gap: 4 }, [
+          h('Text', { text: '作品', size: 'sm' }), h('Text', { text: '关于', size: 'sm' }),
+          h('Button', { text: '联系 ↗', variant: 'secondary' }),
+        ]),
+      ]);
+      const intro = h('Stack', { gap: 4 }, [
+        h('Heading', { text: '用设计，赋予品牌生命力。', level: 1, weight: 'bold' }),
+        h('Text', { text: '我是林知，专注于品牌识别、数字体验与艺术指导的独立设计师。', tone: 'muted' }),
+      ]);
+      const work = (id, name, category) => h('Stack', { gap: 3 }, [
+        h('Image', { src: artwork(id), alt: name, ratio: '4:3' }),
+        h('Stack', { direction: 'row', justify: 'between', align: 'center', gap: 1 }, [
+          h('Heading', { level: 4, text: name }), h('Text', { text: category, size: 'sm', tone: 'muted' }),
+        ]),
+      ]);
+      const projects = h('Grid', { cols: 2, gap: 5 }, [
+        work('portfolio', 'Orbit', '数字艺术 · 2026'), work('print', 'Offset', '书籍设计 · 2025'),
+      ]);
+      return rootNode({ gap: 8, pad: 8 }, [navigation, intro, projects, h('Divider'), h('Stack', { direction: 'row', justify: 'between', align: 'center' }, [
+        h('Heading', { level: 3, text: '一起做点有趣的事。' }), h('Button', { text: '聊聊项目 ↗' }),
+      ])]);
+    });
+  }
+
+  function templateEvent() {
+    return mk({ accent: 'emerald', mode: 'dark', radius: 'sm', font: 'sans' }, () =>
+      rootNode({ gap: 7, pad: 8 }, [
+        h('Stack', { direction: 'row', align: 'center', justify: 'between' }, [
+          h('Heading', { level: 4, text: 'OFFGRID / 26' }), h('Badge', { text: '杭州 · 10 月 17 日' }),
+        ]),
+        h('Grid', { cols: 2, gap: 6 }, [
+          h('Stack', { gap: 5, justify: 'center', align: 'start' }, [
+            h('Heading', { level: 1, text: '走出网格\n设计与技术大会' }),
+            h('Text', { tone: 'muted', text: '与独立开发者和设计师一起，探索代码、声音与动态影像的交汇。' }),
+            h('Button', { text: '预订席位 ↗' }),
+          ]),
+          h('Image', { src: artwork('event'), ratio: '4:3', alt: '流动的绿色网格' }),
+        ]),
+        h('Divider'), h('Heading', { level: 3, text: '当日议程' }),
+        h('Grid', { cols: 3, gap: 3 }, ['10:00  生成式海报', '13:30  图形与声音', '16:00  开放工作坊'].map((text) =>
+          h('Stack', { surface: 'card', pad: 4 }, [h('Text', { text })]))),
+      ]));
+  }
+
+  function templateNewsletter() {
+    return mk({ accent: 'emerald', mode: 'light', radius: 'lg', font: 'serif' }, () =>
+      rootNode({ maxW: 'narrow', gap: 5, pad: 8, align: 'center' }, [
+        h('Badge', { text: 'FIELD NOTES   /   双周刊' }),
+        h('Heading', { level: 1, text: '山野来信', align: 'center' }),
+        h('Text', { text: '隔周周日，寄给你一篇手记和一条徒步路线。', tone: 'muted', align: 'center' }),
+        h('Image', { src: artwork('newsletter'), alt: '暮色中的远山', ratio: '16:9' }),
+        h('Stack', { maxW: 'xs', gap: 3 }, [
+          h('Input', { label: '电子邮箱', placeholder: 'hello@example.com' }),
+          h('Button', { text: '订阅下一封来信', width: 'full' }),
+        ]),
+      ]));
+  }
+
   const TEMPLATES = [
-    { id: 'landing', name: 'SaaS 落地页', desc: '导航 + 首屏 + 三栏特性 + CTA' },
-    { id: 'pricing', name: '定价页', desc: '三档价格卡，中间栏高亮' },
+    { id: 'portfolio', name: '设计师作品集', desc: '精选项目与个人简介' },
+    { id: 'event', name: '创意大会', desc: '活动报名与日程' },
+    { id: 'newsletter', name: '山野来信', desc: '电子刊物订阅' },
+    { id: 'landing', name: 'SaaS 落地页', desc: '产品介绍与行动按钮' },
+    { id: 'pricing', name: '定价页', desc: '三档方案与权益对比' },
   ];
 
   function buildTemplate(id) {
+    if (id === 'portfolio') return templatePortfolio();
+    if (id === 'event') return templateEvent();
+    if (id === 'newsletter') return templateNewsletter();
     if (id === 'pricing') return templatePricing();
     return templateLanding();
   }
@@ -763,8 +1037,15 @@
   // 自由定位节点：绝对定位内联样式（相对最近的 relative 父容器）
   function freeAttr(node) {
     const p = node.props || {};
-    if (!p.free) return '';
+    const appearance = p.border === true ? ["border: '" + borderStyle(p) + "'"] :
+      p.border === false ? ['border: 0'] : [];
+    if (node.type==='Button') for (const [k,v] of Object.entries(buttonStyle(p))) {
+      if (k==='borderColor' && p.border!=null) continue;
+      appearance.push(k+": '"+v+"'");
+    }
+    if (!p.free) return appearance.length ? ' style={{ ' + appearance.join(', ') + ' }}' : '';
     const parts = ["position: 'absolute'", 'left: ' + Math.round(p.x || 0), 'top: ' + Math.round(p.y || 0)];
+    parts.push(...appearance);
     if (p.w > 0) parts.push('width: ' + Math.round(p.w));
     if (p.z > 1) parts.push('zIndex: ' + Math.round(p.z));
     return ' style={{ ' + parts.join(', ') + ' }}';
@@ -788,7 +1069,7 @@
     L.push('  return (');
     L.push('    <div className="' + rootOuter + '">');
     L.push('      <div className="' + inner + '">');
-    for (const child of scene.root.children || []) {
+    for (const child of renderRoot(scene).children) {
       L.push.apply(L, nodeLines(child, 4, true));
     }
     L.push('      </div>');
@@ -799,6 +1080,7 @@
   }
 
   function nodeLines(node, indent, forceFull) {
+    if (node.props && node.props.hidden) return [];
     const ind = '  '.repeat(indent);
     const p = (k) => {
       const defaults = NODE_DEFAULTS[node.type] || {};
@@ -838,9 +1120,10 @@
       case 'Heading': {
         const lv = p('level');
         const tok = HEADING_TOKENS[lv] || HEADING_TOKENS[2];
+        const {desktop, mobile} = fontSizes(node);
         const classes = cls(
-          'text-[' + tok.base + 'px]', 'leading-[' + tok.line + ']', 'md:text-[' + tok.md + 'px]',
-          weightClass(p('weight'), 'heading'), 'tracking-[' + tok.track + ']',
+          'text-[' + mobile + 'px]', 'leading-[' + tok.line + ']', 'md:text-[' + desktop + 'px]',
+          weightClass(p('weight'), 'heading'), 'text-balance', 'tracking-[' + tok.track + ']',
           toneClass(p('tone')),
           textAlignClass(p('align')), /\n/.test(p('text')) ? 'whitespace-pre-line' : ''
         );
@@ -848,23 +1131,32 @@
       }
       case 'Text': {
         const tok = TEXT_SIZES[p('size')] || TEXT_SIZES.base;
+        const {desktop, mobile} = fontSizes(node);
         const classes = cls(
-          'text-[' + tok.px + 'px]', 'leading-[' + tok.line + ']',
-          tok.md !== tok.px ? 'md:text-[' + tok.md + 'px]' : '',
+          'text-[' + mobile + 'px]', 'leading-[' + tok.line + ']',
+          desktop !== mobile ? 'md:text-[' + desktop + 'px]' : '',
           weightClass(p('weight'), 'text'),
           toneClass(p('tone')),
           textAlignClass(p('align')), /\n/.test(p('text')) ? 'whitespace-pre-line' : ''
         );
         return [ind + '<p className="' + classes + '"' + freeAttr(node) + '>' + jsxText(p('text')) + '</p>'];
       }
+      case 'Logo':
+        return [ind+'<img className="h-auto max-w-full self-start" '+jsxAttr('alt',p('text')||'品牌图标')+' '+jsxAttr('src',logoSource(node.props))+freeAttr(node)+' />'];
       case 'Button': {
         const classes = cls(
-          'inline-flex', 'h-10', 'items-center', 'justify-center', 'rounded-[var(--radius)]',
+          'inline-flex', 'h-10', 'items-center', 'justify-center', p('variant') === 'pill' ? 'rounded-full' : 'rounded-[var(--radius)]',
           'px-5', 'text-sm', 'font-medium', 'transition-opacity',
           p('width') === 'full' ? 'w-full' : 'w-fit',
-          p('variant') === 'primary' ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-            : p('variant') === 'secondary' ? 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
-              : 'bg-transparent text-[var(--text)]'
+          ({
+            primary: 'bg-[var(--accent)] text-[var(--accent-fg)]',
+            pill: 'bg-[var(--accent)] text-[var(--accent-fg)]',
+            secondary: 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]',
+            gradient: 'bg-[linear-gradient(115deg,#7550ed,#2463ec)] text-white',
+            soft: 'bg-[var(--accent-soft)] text-[var(--accent)]',
+            black: 'bg-[#17181c] text-white', danger: 'bg-[#cb3545] text-white',
+            ghost: 'bg-transparent text-[var(--text)]'
+          })[p('variant')]
         );
         return [ind + '<button type="button" className="' + classes + '"' + freeAttr(node) + '>' + jsxText(p('text')) + '</button>'];
       }
@@ -949,7 +1241,7 @@
     { re: /正文|段落|描述文字/, type: 'Text' },
     { re: /文本|文字/, type: 'Text' },
   ];
-  const TYPE_NAMES = { Stack: '容器', Grid: '网格', Heading: '标题', Text: '正文', Button: '按钮', Input: '输入框', Image: '图片', Badge: '徽章', Divider: '分隔线', Card: '卡片' };
+  const TYPE_NAMES = { Stack: '容器', Grid: '网格', Heading: '标题', Text: '正文', Button: '按钮', Logo:'商标', Input: '输入框', Image: '图片', Badge: '徽章', Divider: '分隔线', Card: '卡片' };
 
   function isCard(node) { return node && node.type === 'Stack' && node.props && node.props.surface && node.props.surface !== 'none'; }
   function typeMatches(kind, node) {
@@ -1063,6 +1355,374 @@
   function fail(reply, extra) { return Object.assign({ ok: false, reply: reply }, extra || {}); }
   function done(ops, reply, extra) { return Object.assign({ ok: true, ops: ops, reply: reply }, extra || {}); }
 
+  // LoRA 只返回语义动作。组件树、目标 id 和像素换算由编辑器确定。
+  function frontendBlock(kind) {
+    if (kind==='stack' || kind==='row') return h('Stack',kind==='row' ? {direction:'row',align:'center'} : {},[]);
+    if (kind==='grid') return h('Grid',{cols:2},[]);
+    const base = { nav:0, hero:2, features:3 }[kind];
+    if (Number.isInteger(base)) return reId(templateLanding().root.children[base]);
+    if (kind === 'pricing') return reId(templatePricing().root.children[1]);
+    const forms = {
+      login: ['欢迎回来', '登录', '电子邮箱', '密码'],
+      signup: ['创建账户', '注册', '姓名', '电子邮箱', '密码'],
+      subscribe: ['订阅每周精选', '订阅', '电子邮箱'],
+      contact: ['联系我们', '发送留言', '姓名', '电子邮箱', '留言'],
+      search: ['站内搜索', '搜索', '关键词']
+    };
+    if (Object.hasOwn(forms,kind)) {
+      const [title, action, ...fields] = forms[kind];
+      return h('Stack',{surface:'card',maxW:'xs',gap:4,pad:6},[
+        h('Heading',{level:3,text:title}),
+        ...fields.map(label=>h('Input',{label,placeholder:'请输入'+label})),
+        h('Button',{text:action,width:'full'})
+      ]);
+    }
+    if (kind === 'stats') return h('Grid',{cols:3,gap:4},
+      [['总访问量','12,480'],['新增用户','1,286'],['转化率','10.3%']].map(([text,n])=>
+        h('Stack',{surface:'card',pad:5,gap:2},[h('Text',{text,tone:'muted'}),h('Heading',{text:n,level:2})])));
+    if (kind === 'faq') return h('Stack',{gap:4,pad:6,surface:'muted'},[
+      h('Heading',{level:3,text:'常见问题'}),
+      h('Heading',{level:4,text:'如何开始使用？'}),h('Text',{text:'选择模板，替换示例内容，即可预览页面。'}),
+      h('Heading',{level:4,text:'可以导出源码吗？'}),h('Text',{text:'支持导出 React 组件和 Tailwind 样式。'})
+    ]);
+    if (kind === 'footer') return h('Stack',{gap:4},[h('Divider'),h('Text',{text:'© 2026 Studio · 保留所有权利',size:'sm',tone:'muted',align:'center'})]);
+    if (/^grid[24]$/.test(kind)) {
+      const cols = Number(kind[4]);
+      return h('Grid',{cols,gap:4},Array.from({length:cols},(_,i)=>createNode('Card',{text:'栏目 0'+(i+1)})));
+    }
+    if (['button','image','input','divider','card','grid3','heading','text','badge'].includes(kind))
+      return createNode(kind[0].toUpperCase()+kind.slice(1));
+    return null;
+  }
+
+  function frontendOps(scene, plan, selectedId, cmd = '', sizeHint) {
+    if (!isObj(plan)) return null;
+    const keys = Object.keys(plan);
+    const scope = keys[0];
+    if (plan.add==='logo' || plan.add==='icon') {
+      if (keys.some(k=>!['add','label','text','motif','fill','size'].includes(k))) return null;
+      const n = createNode('Logo',{text:plan.add==='icon'?'':(plan.label ?? plan.text ?? brandName(scene,selectedId))});
+      if (plan.add==='icon') n.props.motif='spark';
+      for (const k of ['motif','fill','size']) if (plan[k]!=null) n.props[k]=plan[k];
+      return done([{op:'add_node',parentId:scene.root.id,index:scene.root.children.length,node:n}],
+        '已生成'+(n.props.text?'商标「'+n.props.text+'」':'图标')+'，可拖动或导出 SVG',{selectId:n.id});
+    }
+    if (keys.includes('add')) {
+      if (keys.some(k=>!['add','label','variant','fill','border','borderColor','borderWidth'].includes(k)) || typeof plan.add !== 'string') return null;
+      const node = frontendBlock(plan.add);
+      if (!node || (node.type !== 'Button' && keys.length > 1)) return null;
+      if (node.type === 'Button') {
+        if (plan.variant != null) node.props.variant = plan.variant;
+        if (plan.label != null) node.props.text = plan.label;
+        for (const k of ['border','borderWidth','borderColor','fill']) if (plan[k]!=null) node.props[k]=plan[k];
+      }
+      const parent = scene.root;
+      const index = plan.add === 'nav' ? 0 : parent.children.length;
+      return done([{op:'add_node',parentId:parent.id,index,node}], '已添加，可直接拖动或修改', {selectId:node.id});
+    }
+    if (keys.length !== 1) return null;
+    if (scope === 'layout') {
+      const tpl = TEMPLATES.find(t=>t.id===plan.layout);
+      return tpl ? {ok:true, loadTemplate:tpl.id, reply:'已载入「'+tpl.name+'」'} : null;
+    }
+    const allowed = {
+      logo:['text','motif','fill','size'], page:['maxW','align','pad','gap'], theme:['accent','mode','radius','font'],
+      selected:['gap','pad','border','borderWidth','borderColor','size','fontSize'], button:['border','borderWidth','borderColor','fill','width','variant','text'],
+      heading:['text','align','weight','tone','size','fontSize'], text:['text','align','weight','tone','size','fontSize']
+    };
+    const params = plan[scope];
+    if (!Object.hasOwn(allowed,scope) || !isObj(params) || !Object.keys(params).length ||
+        Object.keys(params).some(k=>!allowed[scope].includes(k))) return null;
+    const patch = {...params};
+    const sizeRequest = ['heading','text','selected'].includes(scope) && fontRequest(cmd);
+    if (sizeRequest) return tryFontSize(scene, cmd, selectedId, sizeRequest);
+    if (['heading','text','selected'].includes(scope) && ('size' in patch || 'fontSize' in patch || sizeHint != null)) {
+      const size = sizeHint ?? patch.fontSize ?? patch.size;
+      delete patch.size;
+      delete patch.fontSize;
+      const request = modelFontRequest(scope, size);
+      if (!request) return fail('请用明确的字号，例如「标题字号 48px」');
+      return tryFontSize(scene, cmd, selectedId, request, patch);
+    }
+    for (const k of ['pad','gap']) if (k in patch) {
+      if (!Number.isInteger(patch[k]) || patch[k]<0 || patch[k]>64) return null;
+      patch[k] = findSpaceIndex(patch[k]);
+    }
+    if (scope === 'theme') return done([{op:'set_theme',patch}],'已更新主题');
+    let id = scene.root.id;
+    if (scope === 'selected') {
+      id = selectedId;
+      if (patch.border != null && (!id || id===scene.root.id)) return fail('请先选中要改边框的元素');
+    } else if (scope !== 'page') {
+      const kind = {heading:'Heading',button:'Button',text:'Text',logo:'Logo'}[scope];
+      const target = resolveByKind(scene,cmd,selectedId,kind);
+      if (!target?.info) return fail('没有找到要修改的'+TYPE_LABELS[kind]);
+      id = target.info.node.id;
+    }
+    return done([{op:'update_props',id,patch}],'已更新'+(id===scene.root.id?'页面布局':TYPE_LABELS[findNode(scene,id).node.type]),{selectId:id});
+  }
+
+  // 完整匹配简单插入请求，避免把“标题改成登录栏”或“登录按钮”当成表单。
+  function quickBlockKind(cmd) {
+    const name=cmd.replace(/\s+/g,'').replace(/[。！!？?]+$/,'')
+      .replace(/^(?:请)?(?:再)?(?:帮我|给我|为我|我想要|我需要|我要)?(?:生成|创建|设计|制作|来|做|新增|添加|增加|插入|加|放|新建)?(?:一个|一组|一块|个)?/,'');
+    if (/^(?:用户|账号密码|邮箱密码)?登[录陆](?:栏|框|表单|模块|区块|卡片|组件)?$/.test(name)) return 'login';
+    if (/^(?:用户)?注册(?:栏|框|表单|模块|区块|卡片|组件)?$/.test(name)) return 'signup';
+    if (/^(?:站内)?搜索(?:栏|框|条|表单|组件)$/.test(name)) return 'search';
+    if (/^(?:邮件|邮箱)?订阅(?:栏|框|表单|区块)$/.test(name)) return 'subscribe';
+    if (/^(?:联系(?:我们)?|留言)(?:栏|框|表单|区块)$/.test(name)) return 'contact';
+    return null;
+  }
+
+  // 精确识别按钮的文案、样式和数量，避免模型改写引号内的文字或误把“去掉边框”当成删除。
+  function frontendRule(scene, cmd, selectedId) {
+    const blockKind=quickBlockKind(cmd);
+    if (blockKind) return frontendOps(scene,{add:blockKind},selectedId);
+    const font = tryFontSize(scene, cmd, selectedId);
+    if (font) return font;
+    const brand=logoRule(scene,cmd,selectedId);
+    if (brand) return brand;
+    const title = cmd.match(/(?:写着|写上|叫做?|文字(?:为|是|改为|改成|写)|文案(?:为|是|改成|写)|内容(?:为|是))\s*[:：]?\s*(.+)$/);
+    const quoted = cmd.match(/[「“"『](.+?)[」”"』]/);
+    const label = (quoted?.[1] || title?.[1] || '').trim();
+    const desc = cmd.split(/[「“"『]|写着|叫做?|文字(?:为|是)|文案(?:为|是)/)[0];
+    const add = /生成|创建|新增|添加|插入|新建|^(?:请)?(?:给我|我想要|我需要|我要)一?个|做[一二两三四五六七八几1-8]?[个枚款种]|来一?个|加(?:一|两|二|三|四|五|六|七|八|\d|几)?[个枚种款]|设计一?个|画一?个/.test(desc);
+    const button = /按钮|button/i.test(cmd);
+    const border = /边框|边线/.test(desc) ? !/去掉|去除|移除|取消|不要|清除|隐藏|删除|无边框/.test(desc) : null;
+    const borderProps = {};
+    if (border != null) {
+      borderProps.border = border;
+      const px = desc.match(/(\d{1,3})\s*(?:px|像素)/i);
+      const hex = desc.match(/#[a-f0-9]{6}\b/i);
+      const color = desc.match(/([蓝绿紫橙红黑白灰黄])色?(?:的|\s|\d|px|像素)*(?:边框|边线)/i);
+      if (px && (+px[1]<1 || +px[1]>12)) return fail('边框宽度支持 1 到 12 像素');
+      if (px) borderProps.borderWidth = Number(px[1]);
+      if (hex || color) borderProps.borderColor = hex ? hex[0] : BORDER_COLORS[color[1]];
+    }
+    const styles = [['渐变','gradient'],['胶囊|全圆角','pill'],['描边|线框|空心','secondary'],['幽灵|透明','ghost'],
+      ['柔和|浅色','soft'],['黑色|黑底','black'],['红色|危险','danger'],['主色|实心|主要','primary'],['次要','secondary']];
+    const variant = styles.find(([re])=>new RegExp(re).test(desc.replace(/[红黑]色的?边框/,'边框')))?.[1];
+    const fill = border==null && !/主题|全站|文字|文案/.test(desc)
+      ? Object.keys(BUTTON_COLORS).find(k=>k!=='auto' && desc.includes(BUTTON_COLORS[k])) : null;
+    const addingButton = button && add && !/^(?:给|为)?(?:这个|选中的?)?按钮.*边框/.test(desc) && !/按钮.*(?:添加|加一?个|增加).*边框/.test(desc) &&
+      !/表单|首屏|导航栏|搜索栏|整页|着陆页|落地页|卡片|网站/.test(desc);
+    if (addingButton) {
+      const count = desc.match(/([两二三四五六七八2-8])[个枚种款]/)?.[1];
+      const num = Number(count) || ('一二三四五六七八'.indexOf(count==='两'?'二':count)+1) ||
+        (/不同风格|几种|多个|几个|多款|不同样式/.test(desc) ? 4 : 1);
+      const ops = [];
+      let selectId;
+      for(let i=0;i<num;i++) {
+        const result = frontendOps(scene,{add:'button',variant:variant || (num===1?'primary':styles[i][1]),label:label || desc.replace('登陆','登录').match(/(登录|注册|提交|搜索|下载|订阅)按钮/)?.[1] || '立即开始',fill,...borderProps},selectedId);
+        result.ops[0].index += i;
+        ops.push(result.ops[0]);
+        if (!i) selectId = result.selectId;
+      }
+      return done(ops,'已生成 '+num+' 个按钮，拖动即可摆放',{selectId});
+    }
+    if (border != null && !/文字|文案|标题改/.test(desc)) {
+      const scope = button ? 'button' : 'selected';
+      return frontendOps(scene,{[scope]:borderProps},selectedId,cmd);
+    }
+    if (button && (variant || fill) && !/文字|文案|删除|复制|移除|加粗/.test(cmd)) {
+      const patch = variant ? {variant} : {};
+      if (fill || ['danger','black'].includes(variant)) patch.fill = fill || 'auto';
+      if (fill && !variant) {
+        const existing = resolveByKind(scene,cmd,selectedId,'Button')?.info?.node;
+        if (['danger','black'].includes(existing?.props.variant)) patch.variant = 'primary';
+      }
+      return frontendOps(scene,{button:patch},selectedId,cmd);
+    }
+    if (add && !/整页|全页|首页|官网/.test(desc)) {
+      const block = [['登[录陆]','login'],['注册','signup'],['联系.*表单|留言','contact'],['订阅.*(表单|框|区)','subscribe'],
+        ['导航','nav'],['数据统计|指标|数据概览','stats'],['搜索','search'],['常见问题|FAQ','faq'],['页脚','footer'],
+        ['定价卡片|价格对比|套餐对比','pricing'],['首屏|Hero','hero'],['功能特性|功能介绍','features']].find(([re])=>new RegExp(re,'i').test(desc));
+      if (block) return frontendOps(scene,{add:block[1]},selectedId);
+    }
+    return null;
+  }
+
+  // copy 只作用于新节点。旧数组按标题、正文、按钮等排序，完整表单数组也可指定输入框标签。
+  function applyBlockCopy(node, copy) {
+    const fields=collectNodes(node,n=>['Heading','Text','Button','Badge','Input'].includes(n.type));
+    const inputs=fields.filter(n=>n.type==='Input');
+    const texts=fields.filter(n=>n.type!=='Input');
+    const put=(target,value,key=target?.type==='Input'?'label':'text')=>{
+      if (value===null) return true;
+      if (!target || typeof value!=='string' || SPECS[target.type][key](value,key)) return false;
+      if (key==='label' && target.props.placeholder==='请输入'+target.props.label) target.props.placeholder='请输入'+value;
+      target.props[key]=value;
+      return true;
+    };
+    if (typeof copy==='string') return put(fields[0],copy);
+    if (Array.isArray(copy)) {
+      const items=copy.length>texts.length || !texts.length ? fields : texts;
+      return copy.length<=items.length && copy.every((value,i)=>put(items[i],value));
+    }
+    if (!isObj(copy)) return false;
+    const email=inputs.find(n=>/邮箱|email/i.test(n.props.label));
+    const password=inputs.find(n=>/密码|password/i.test(n.props.label));
+    for (const [key,value] of Object.entries(copy)) {
+      if (['fields','inputs','labels','placeholders'].includes(key)) {
+        if (!Array.isArray(value) || value.length>inputs.length ||
+            !value.every((v,i)=>put(inputs[i],v,key==='placeholders'?'placeholder':'label'))) return false;
+      } else if (['title','heading'].includes(key)) {
+        if (!put(fields.find(n=>n.type==='Heading'),value)) return false;
+      } else if (['button','buttonText','submit','submitText','cta'].includes(key)) {
+        if (!put(fields.find(n=>n.type==='Button'),value)) return false;
+      } else if (/^(email|account|username|password)(Label|Placeholder)?$/.test(key)) {
+        const target=key.startsWith('password') ? password : key.startsWith('email') ? email : inputs[0];
+        if (!put(target,value,key.endsWith('Placeholder')?'placeholder':'label')) return false;
+      } else return false;
+    }
+    return true;
+  }
+
+  function designKind(name) {
+    const kind=name.trim().toLowerCase().replace(/[-_ ]/g,'');
+    const aliases={loginbar:'login',loginform:'login',signin:'login',signupform:'signup',register:'signup',
+      searchbar:'search',searchbox:'search',group:'stack',column:'stack',container:'stack',form:'stack'};
+    return Object.hasOwn(aliases,kind) ? aliases[kind] : quickBlockKind(kind) || kind;
+  }
+
+  // 每个子组件走同一套白名单，只生成新节点。整棵树校验后经一个 add_node 提交。
+  function designStep(scene, step, selectedId, depth=0, budget={left:400}) {
+    if (!isObj(step)) return fail('设计步骤格式错误');
+    const actions = ['add','update','page','layout','theme'].filter(k=>Object.hasOwn(step,k));
+    if (actions.length!==1) return fail('每一步需要一个明确的设计动作');
+    const action = actions[0], value = step[action];
+    if (depth && action!=='add') return fail('子组件只能使用新增动作');
+    if (depth>=14 || --budget.left<0) return fail('组件过多或嵌套太深，请分开添加');
+    const fields = action==='add' ? ['add','props','copy'] : action==='update' ? ['update','props'] : [action];
+    if (Object.keys(step).some(k=>!fields.includes(k))) return fail('方案包含不支持的设计字段');
+    if (action==='layout') return frontendOps(scene,step,selectedId) || fail('找不到指定模板');
+    if (action==='theme' || action==='page') {
+      if (!isObj(value) || !Object.keys(value).length) return fail('请指定要调整的页面属性');
+      return frontendOps(scene,step,selectedId) || fail('页面属性或间距不符合要求');
+    }
+    if (typeof value!=='string' || !value || (step.props!==undefined && !isObj(step.props))) return fail('组件或属性格式错误');
+    const patch = {...step.props};
+    let node, added, kind;
+    if (action==='add') {
+      kind=designKind(value);
+      added=frontendOps(scene,{add:kind},selectedId);
+      node=added?.ops?.[0]?.node;
+      if (!node) return fail('请说明这个区块内需要哪些内容，例如标题、输入框和按钮');
+      if (kind==='icon') patch.text='';
+      if (Object.hasOwn(patch,'parentId')) {
+        const id=patch.parentId==='selected' ? selectedId : patch.parentId;
+        const parent=findNode(scene,id)?.node;
+        if (depth || !isContainer(parent)) return fail('请指定要放入的容器');
+        if (findPath(scene,id).some(n=>n.props.hidden || n.props.locked)) return fail('目标容器已隐藏或锁定');
+        Object.assign(added.ops[0],{parentId:id,index:parent.children?.length || 0});
+        delete patch.parentId;
+      }
+      if (Object.hasOwn(patch,'children')) {
+        if (!isContainer(node) || !Array.isArray(patch.children) || !patch.children.length) return fail('请在容器里指定需要添加的子组件');
+        node.children=[];
+        for (const child of patch.children) {
+          const result=designStep(scene,child,selectedId,depth+1,budget);
+          if (!result.ok) return fail('第 '+(node.children.length+1)+' 个子组件 · '+result.reply);
+          node.children.push(result.ops[0].node);
+        }
+        delete patch.children;
+      }
+      const copy=step.copy ?? patch.copy;
+      delete patch.copy;
+      if (copy!=null && !applyBlockCopy(node,copy)) return fail('请检查区块文案的数量和内容');
+    } else {
+      const kinds = {heading:'Heading',text:'Text',button:'Button',logo:'Logo'};
+      node = Object.hasOwn(kinds,value) ? resolveByKind(scene,'',selectedId,kinds[value])?.info?.node :
+        findNode(scene,value==='selected'?selectedId:value)?.node;
+      if (!node || node===scene.root) return fail('请选中需要修改的图层');
+      if (findPath(scene,node.id).some(n=>n.props.hidden || n.props.locked)) return fail('目标图层已隐藏或锁定');
+      if (!Object.keys(patch).length) return fail('请指定需要修改的属性');
+    }
+    const type = isContainer(node) ? ('cols' in patch ? 'Grid' : 'direction' in patch ? 'Stack' : node.type) : node.type;
+    if ('fontDelta' in patch) {
+      const delta=patch.fontDelta;
+      if (!['Heading','Text'].includes(type) || !Number.isInteger(delta) || !delta || Math.abs(delta)>FONT_MAX ||
+          'fontSize' in patch || 'mobileFontSize' in patch) return fail('字号增量需为非零整数，不能同时指定绝对字号');
+      delete patch.fontDelta;
+      if (added) return fail('新增文字时请直接指定字号');
+      const edit=tryFontSize(scene,'',node.id,{direction:Math.sign(delta),amount:Math.abs(delta)});
+      if (!edit?.ok) return edit || fail('无法调整字号');
+      Object.assign(patch,edit.ops[0].patch);
+    }
+    for (const [key,v] of Object.entries(patch)) {
+      if (!Object.hasOwn(SPECS[type],key) || ['locked','hidden','src','free','canvas','x','y','z','w','freeBy'].includes(key))
+        return fail('不支持修改「'+key.slice(0,30)+'」');
+      if (key==='gap' || key==='pad') {
+        if (!Number.isInteger(v) || v<0 || v>64) return fail('间距须为 0 到 64 像素');
+        patch[key]=findSpaceIndex(v);
+      }
+    }
+    const errors=validateProps(patch,SPECS[type],TYPE_LABELS[type]);
+    if (errors.length) return fail(errors[0]);
+    if (added) {
+      if (node.type!==type) return fail('新容器的排列方式与组件类型不匹配');
+      Object.assign(node.props,patch);
+      const names={login:'登录栏',signup:'注册表单',search:'搜索栏',contact:'联系表单',subscribe:'订阅栏',stack:'自定义区块',row:'横向区块'};
+      return done(added.ops,'已生成'+(names[kind] || TYPE_LABELS[type])+'，可直接拖动',{selectId:node.id});
+    }
+    const op=type===node.type ? {op:'update_props',id:node.id,patch} : {op:'convert_node',id:node.id,type,props:patch};
+    return done([op],'已更新'+TYPE_LABELS[type],{selectId:node.id});
+  }
+
+  // 可选联合模式仍由本机模型决定动作类型和目标。
+  function hybridStep(scene, step, selectedId, original = '') {
+    if (!isObj(step) || !isObj(step.plan) || typeof step.command!=='string' || !isObj(step.params)) return fail('联合方案结构无效');
+    const target = step.target || selectedId;
+    if (!findNode(scene,target)) return fail('找不到指定图层，请重新选择后执行');
+    const {command,plan,params} = step;
+    // “变大一点”依赖当前选区。云端改写和 LoRA 的 lg/sm 不能覆盖原句中的方向、像素或选中的文字。
+    const source = fontRequest(original);
+    const isFontPlan = isObj(plan.heading) || isObj(plan.text) || isObj(plan.selected);
+    const sizeHint = isFontPlan ? params.fontSize ?? params.size : undefined;
+    const selected = findNode(scene,selectedId)?.node;
+    const useSelection = source && !source.kind && ['Heading','Text'].includes(selected?.type);
+    const sizeCmd = (source?.kind || useSelection) && isFontPlan ? original : command;
+    const editId = useSelection && isFontPlan ? selectedId : target;
+    let result = frontendOps(scene,plan,editId,sizeCmd,sizeHint);
+    if (!result && (plan.unknown === true || Object.hasOwn(plan,'zoom'))) {
+      result = tryFontSize(scene, source?.kind || useSelection ? original : command, useSelection ? selectedId : target);
+    }
+    if (!result && /改成[二两三四234][栏列]|横排|竖排|左对齐|右对齐|居中|[上下左右]移\d+/.test(command)) {
+      const layout = tryLayout(scene,command,target) || tryAlign(scene,command,target);
+      if (layout?.ops?.every(o=>['update_props','convert_node'].includes(o.op))) result=layout;
+    }
+    if (!result) return fail('本机 LoRA 无法解析「'+command.slice(0,38)+'」，请拆成更短的要求');
+    if (!result.ok || result.loadTemplate) return result;
+    const op = result.ops[0];
+    const item = op.node || findNode(scene,op.id)?.node;
+    const isNew = op.op==='add_node';
+    if (op.op==='set_theme') return result;
+    if (!item) return fail('找不到需要修改的图层');
+    const choices = {
+      Logo:['text','motif','fill','size'], Button:['text','variant','width','fill'],
+      Heading:['text','level','align','weight','tone'],Text:['text','align','weight','tone','size'],
+      Badge:['text','tone'],Input:['label','placeholder'],Image:['alt','ratio'],
+      Grid:['cols','surface','maxW'],Stack:['direction','align','justify','surface','maxW']
+    };
+    const editable = new Set([...(choices[item.type]||[]),'border','borderWidth','borderColor']);
+    const props = isNew ? item.props : op.patch;
+    if (!props) return result;
+    for (let [key,value] of Object.entries(params)) {
+      if (result.fontEdit && (key==='size' || key==='fontSize' || key==='level')) continue;
+      if (result.fontEdit && source && key==='text') continue;
+      if (key==='copy' && isNew && isContainer(item)) {
+        if (!applyBlockCopy(item,value)) return fail('请检查区块文案的数量和内容');
+        continue;
+      }
+      if (key==='label' && ['Logo','Button'].includes(item.type)) key='text';
+      if (!editable.has(key)) return fail('该元素不支持参数「'+key.slice(0,25)+'」');
+      if (item.type==='Logo' && key==='text' && plan.add==='icon') continue;
+      props[key]=value;
+    }
+    if (item.type==='Logo' && isNew) result.reply=item.props.text?'已生成商标「'+item.props.text+'」':'已生成图标';
+    return result;
+  }
+
   function parseCommand(scene, rawCmd, selectedId) {
     const cmd = String(rawCmd == null ? '' : rawCmd).trim();
     if (!cmd) return fail('先说一句话吧。');
@@ -1074,13 +1734,24 @@
       return fail('可以这样说：把标题改成 让协作更简单 / 把卡片改成三栏 / 整体居中 / 第二栏突出显示 / 加一个按钮叫 立即体验 / 间距大一点 / 换成深色主题 / 生成定价页。', { help: true });
     }
 
+    const precise = frontendRule(scene, clean, selectedId);
+    if (precise) return precise;
+
     // 1. 模板 / 生成整页
-    const tplHit = clean.match(/(定价|价格|套餐|落地页|官网|首页|主页|产品页|saas)/i);
+    const tplHit = clean.match(/(定价|价格|套餐|作品集|设计工作室|活动|大会|订阅|通讯|落地页|官网|首页|主页|产品页|saas)/i);
     if (/(生成|做一?个|来个|来一版|新建|换一版|重新设计|模板)/.test(clean) && tplHit) {
       const w = tplHit[1].toLowerCase();
-      const id = /定价|价格|套餐/.test(w) ? 'pricing' : 'landing';
+      const id = /定价|价格|套餐/.test(w) ? 'pricing' : /作品集|设计工作室/.test(w) ? 'portfolio'
+        : /活动|大会/.test(w) ? 'event' : /订阅|通讯/.test(w) ? 'newsletter' : 'landing';
       const tpl = TEMPLATES.find((t) => t.id === id);
       return { ok: true, loadTemplate: id, reply: '已载入「' + tpl.name + '」模板，继续拖拽或输入指令微调吧。' };
+    }
+
+    const flag = clean.match(/^(锁定|解锁|隐藏|显示)(?:选中|当前|这个|该)?(?:的)?(?:元素|图层|组件)?$/);
+    if (flag) {
+      if (!selectedId || selectedId === rootId) return fail('请先选中一个图层。');
+      const key = /锁/.test(flag[1]) ? 'locked' : 'hidden';
+      return done([{ op: 'update_props', id: selectedId, patch: { [key]: /锁定|隐藏/.test(flag[1]) } }], '已' + flag[1] + '所选图层');
     }
 
     // 2. 主题（颜色/明暗/圆角/字体）
@@ -1114,7 +1785,7 @@
     }
 
     // 7. 添加组件
-    if (/(添加|新增|增加|插入|加一?个|加一?块|加一?张|加一?段|加一?行|加一?组|再加|来个|来一?个|来一?张)/.test(clean) && !/改成|改为|换成|变成/.test(clean)) {
+    if (/(添加|新增|增加|插入|加一?个|加一?块|加一?张|加一?段|加一?行|加一?组|再加|来个|来一?个|来一?张|^(?:请)?(?:给我|我想要|我需要|我要|生成|创建)一?[个张块段行组])/.test(clean) && !/改成|改为|换成|变成/.test(clean)) {
       const res = tryAdd(scene, clean, selectedId);
       if (res) return res;
     }
@@ -1131,15 +1802,11 @@
     const alignRes = tryAlign(scene, clean, selectedId);
     if (alignRes) return alignRes;
 
-    // 11. 字号 / 标题级别
-    const sizeRes = tryFontSize(scene, clean, selectedId);
-    if (sizeRes) return sizeRes;
-
-    // 12. 改文案
+    // 11. 改文案
     const textRes = tryText(scene, clean, selectedId);
     if (textRes) return textRes;
 
-    return fail('没太听懂这句。可以试试：把标题改成 … / 整体居中 / 把卡片改成三栏 / 第二栏突出显示 / 加一个按钮叫 … / 间距大一点 / 换成深色主题。');
+    return fail('没有匹配到可执行的修改。请说明要改哪个元素，以及改成什么样。');
   }
 
   /* ---- 自由定位：取消 ---- */
@@ -1155,7 +1822,7 @@
     }
     if (!info || info.isRoot) return fail('先选中一个元素，再说“取消自由定位”。');
     if (!(info.node.props && info.node.props.free)) return fail('选中的元素本来就在正常排版里。');
-    return done([{ op: 'update_props', id: info.node.id, patch: { free: false, x: 0, y: 0, w: 0, z: 0, freeBy: {} } }],
+    return done([{ op: 'update_props', id: info.node.id, patch: { free: false, canvas: false, x: 0, y: 0, w: 0, z: 0, freeBy: {} } }],
       '已取消该元素的自由定位，回到正常排版。', { selectId: info.node.id });
   }
 
@@ -1366,7 +2033,7 @@
     return done([{ op: 'add_node', parentId: parentId, index: index, node: node }], '已添加' + addLabel(kind) + '。', { selectId: node.id });
   }
   function addLabel(kind) {
-    return { Grid3: '三栏网格', Card: '卡片', Block: '区块', Heading: '标题', Button: '按钮', Input: '输入框', Image: '图片', Badge: '徽章', Divider: '分隔线', Text: '正文' }[kind] || '组件';
+    return { Grid3: '三栏网格', Card: '卡片', Block: '区块', Heading: '标题', Button: '按钮', Logo:'商标', Input: '输入框', Image: '图片', Badge: '徽章', Divider: '分隔线', Text: '正文' }[kind] || '组件';
   }
 
   /* ---- 布局 ---- */
@@ -1531,32 +2198,65 @@
     return fail('这个元素不支持对齐调整；选中容器、标题或正文再试。');
   }
 
-  /* ---- 字号 / 标题级别 ---- */
-  function tryFontSize(scene, cmd, selectedId) {
-    if (!/大一点|大点|大些|更大|小一点|小点|小些|更小|调大|调小/.test(cmd)) return null;
-    if (!/字号|字体大小|字|标题|正文|文字/.test(cmd) && !/标题|正文/.test(cmd)) return null;
-    const grow = /大一点|大点|大些|更大|调大/.test(cmd);
-    const shrink = /小一点|小点|小些|更小|调小/.test(cmd);
-    if (!grow && !shrink) return null;
-    // 明确指“字”才触发（避免和间距的“大一点”冲突；间距已在前一步处理）
-    const kw = resolveKeywordTargets(cmd);
-    if (!kw && !/字号|字/.test(cmd)) return null;
-    const kind = (kw === 'Heading' || kw === 'Text') ? kw : null;
-    if (!kind) return null;
-    const res = resolveByKind(scene, cmd, selectedId, kind);
-    if (!res || !res.info) return fail('没找到对应的文字元素。');
-    const node = res.info.node;
-    if (node.type === 'Heading') {
-      const cur = node.props.level || 2;
-      const next = Math.max(1, Math.min(4, cur + (grow ? -1 : 1)));
-      if (next === cur) return fail(grow ? '已经是一级标题了。' : '已经是最小号标题了。');
-      return done([{ op: 'update_props', id: node.id, patch: { level: next } }], '已把标题调整为 H' + next + '。');
+  /* ---- 字号：只匹配完整的缩放动作，保留引号中的文案、间距和其他组件的尺寸指令 ---- */
+  function fontRequest(cmd) {
+    const text = cmd.replace(/\s+/g,'').replace(/[。！!]+$/, '');
+    const kind = /标题/.test(text) ? 'Heading' : /正文|段落|描述文字/.test(text) ? 'Text' : null;
+    const action = text.replace(/^(?:请)?(?:帮我|给我)?(?:把|将|让|给)?/, '')
+      .replace(/(?:当前)?(?:选中|这个|这段|这行|该|它)的?/, '')
+      .replace(/^[大小]标题/, '标题')
+      .replace(/(?:第[一二三四五六七八1-8]个?)?(?:主?标题|正文|段落|描述文字)的?/, '')
+      .replace(/(?:文字|文本|字体|字)?的?(?:字号|字体大小|大小)|文字|文本|字体|字/, '')
+      .replace(/^(?:再|稍微|稍稍|稍|更)/, '');
+    const absolute = action.match(/^(?:(?:设置|调整|改|设|调|变|换)?(?:成|为|到|至)?|(?:调大|放大|缩小|调小|增大|减小|加大)(?:到|至))(-?\d+(?:\.\d+)?)(px|像素)?$/i);
+    if (absolute && (absolute[2] || /字号|字体大小|字体/.test(text))) {
+      if (!kind && !/字|文本/.test(text)) return null;
+      return {kind, px:Number(absolute[1])};
     }
-    const sizes = ['sm', 'base', 'lg'];
-    const cur = sizes.indexOf(node.props.size || 'base');
-    const next = Math.max(0, Math.min(2, cur + (grow ? 1 : -1)));
-    if (next === cur) return fail(grow ? '正文已经是最大号了。' : '正文已经是最小号了。');
-    return done([{ op: 'update_props', id: node.id, patch: { size: sizes[next] } }], '已把正文调整为' + ({ sm: '小号', base: '常规', lg: '大号' })[sizes[next]] + '。');
+    const relative = action.match(/^(放大|加大|增加|增大|调大|变大|大|缩小|减小|减少|调小|变小|小)(?:一些|一点点?|点|些|一号|一级|一档|(\d+)(?:px|像素)?)?$/i);
+    if (!relative) return null;
+    return {kind, direction:/小|减/.test(relative[1]) ? -1 : 1, amount:relative[2] && Number(relative[2])};
+  }
+
+  function modelFontRequest(scope, value) {
+    const kind = {heading:'Heading',text:'Text'}[scope] || null;
+    if (typeof value === 'number' || (typeof value === 'string' && /^\d+\s*(px|像素)?$/i.test(value)))
+      return {kind, px:parseFloat(value)};
+    if (['lg','large','larger','xl'].includes(value)) return {kind, direction:1};
+    if (['sm','small','smaller','xs'].includes(value)) return {kind, direction:-1};
+    if (['m','md','base','medium'].includes(value)) return {kind, reset:true};
+    return null;
+  }
+
+  function tryFontSize(scene, cmd, selectedId, request = fontRequest(cmd), patch = {}) {
+    if (!request) return null;
+    const selected = findNode(scene,selectedId)?.node;
+    const kind = request.kind || selected?.type;
+    if (!['Heading','Text'].includes(kind)) {
+      return /字号|字体/.test(cmd) ? fail('请先选中要调整字号的标题或正文',{fontEdit:true}) : null;
+    }
+    const node = request.kind ? resolveByKind(scene,cmd,selectedId,kind)?.info?.node : selected;
+    if (!node) return fail('没有找到对应的'+TYPE_LABELS[kind],{fontEdit:true});
+    const {desktop,mobile} = fontSizes(node);
+    if (request.reset) {
+      patch.fontSize = patch.mobileFontSize = null;
+      if (kind==='Text') patch.size = 'base';
+    } else if (request.px != null) {
+      if (!Number.isInteger(request.px) || request.px<FONT_MIN || request.px>FONT_MAX)
+        return fail('字号支持 '+FONT_MIN+' 到 '+FONT_MAX+' 的整数像素',{fontEdit:true});
+      patch.fontSize = request.px;
+      patch.mobileFontSize = null;
+    } else {
+      const delta = request.direction * (request.amount ?? (kind==='Heading' ? 4 : 2));
+      const resize = px => Math.min(FONT_MAX, Math.max(FONT_MIN, px + delta));
+      patch.fontSize = resize(desktop);
+      patch.mobileFontSize = resize(mobile);
+      if (patch.fontSize===desktop && patch.mobileFontSize===mobile) return fail('字号已到可调整的边界',{fontEdit:true});
+    }
+    const label = TYPE_LABELS[kind]+'字号';
+    const reply = request.reset ? '已恢复默认'+label : label+'已调整为 '+patch.fontSize+' px'+
+      (patch.mobileFontSize && patch.mobileFontSize!==patch.fontSize ? '，手机 '+patch.mobileFontSize+' px' : '');
+    return done([{op:'update_props',id:node.id,patch}],reply,{selectId:node.id,fontEdit:true});
   }
 
   /* ---- 改文案 ---- */
@@ -1626,12 +2326,17 @@
     lines.push('- 默认操作“选中的元素”（selectedId）或根据用户提到的“第N栏/卡片/标题/按钮”等指代定位；改文案类优先 update_props。');
     lines.push('- 用户说“换成深色/浅色/主题色/圆角/字体”用 set_theme；"改成三栏/两列/横排/竖排" 对合适的容器用 convert_node 或 update_props。');
     lines.push(OPS_GUIDE);
+    lines.push('- 非根图层支持布尔属性 locked 和 hidden。不得修改已锁定图层或其子节点，除非用户明确要求解锁。');
+    lines.push('- 当前场景的内嵌图片地址已省略。保持原图时不要改写 src。');
     lines.push('节点类型与属性：');
     lines.push('- Stack（根节点也用 Stack）：根属性仅 gap(0-10), pad(0-10), maxW(page|narrow|full), align(start|center|end|stretch)；非根 Stack: direction(col|row), gap, pad, align, justify(start|center|end|between), surface(none|card|muted|accentSoft), maxW(full|xs|sm|md)。');
     lines.push('- Grid: cols(1-4), gap, pad, surface, maxW(full|xs|sm|md)。');
     lines.push('- Heading: text(≤300), level(1-4), align(left|center), tone(default|muted|accent), weight(normal|medium|bold)。');
+    lines.push('- Heading/Text 调字号使用 fontSize、mobileFontSize（8–160 整数像素），保留原文和标题级别。');
     lines.push('- Text: text(≤600), size(sm|base|lg), tone(default|muted|accent), align(left|center), weight(normal|medium|bold)。');
-    lines.push('- Button: text(≤80), variant(primary|secondary|ghost), width(hug|full)。');
+    lines.push('- 所有非根节点都可以用 border: true 或 false 开关边框。可选 borderWidth (1-12 像素)、borderColor (六位十六进制，如 #2563eb)。只改用户指定的内容，新增按钮默认插入到页面末尾，返回 selectId。');
+    lines.push('- Button: text(≤80), variant(primary|secondary|ghost|gradient|pill|soft|black|danger), fill(auto|blue|violet|emerald|rose|amber), width(hug|full)。');
+    lines.push('- Logo: 商标或图标，text(品牌名称或空串), motif(fold|bloom|orbit|peak|spark|wave), fill(indigo|ink|blue|violet|emerald|amber|rose|white), size(18-128)。');
     lines.push('- Input: label(≤120), placeholder(≤160)。');
     lines.push('- Image: src(图片 URL 或 dataURL), alt(≤160), ratio(16:9|4:3|1:1)。');
     lines.push('- Badge: text(≤60), tone(accent|neutral)。Divider: 无属性。');
@@ -1639,7 +2344,8 @@
     lines.push('节点结构：{id,type,props,children?}（只有 Stack/Grid 有 children）。');
     lines.push('');
     lines.push('当前场景 JSON：');
-    lines.push(JSON.stringify(scene));
+    lines.push(JSON.stringify(scene, (key, value) =>
+      key === 'src' && typeof value === 'string' && value.startsWith('data:image/') ? '' : value));
     lines.push('');
     const selInfo = findNode(scene, selectedId);
     lines.push('当前选中：' + (selInfo ? selInfo.node.type + '，id=' + selInfo.node.id : '无'));
@@ -1653,12 +2359,12 @@
    * ------------------------------------------------------------------ */
 
   const LB = {
-    SPACE, SPACE_TW, HEADING_TOKENS, TEXT_SIZES, ACCENTS, MODES, RADII, FONTS, MAX_WIDTHS,
+    SPACE, SPACE_TW, HEADING_TOKENS, TEXT_SIZES, FONT_MIN, FONT_MAX, fontSizes, ACCENTS, MODES, RADII, FONTS, MAX_WIDTHS,
     DEFAULT_THEME, ROOT_DEFAULTS, NODE_DEFAULTS, TYPE_LABELS, CONTAINERS,
-    SPECS, ROOT_SPEC, TEMPLATES, OPS_GUIDE,
+    SPECS, ROOT_SPEC, TEMPLATES, artwork, OPS_GUIDE,
     resolveTheme, cssVars, newId, clone, isContainer, createNode, walk, findNode, findPath, collectNodes, isDescendantOf, reId, prop,
     validateScene, validateNodeOnly, applyOps, buildTemplate, buildScene, toReact, toThemeCss, toSceneJson, parseCommand, buildSystemPrompt,
-    resolveFree, freePatch, BP_ORDER,
+    designStep, hybridStep, quickBlockKind, MARKS, MARK_COLORS, logoSvg, logoSource, logoRule, brandName, BUTTON_COLORS, buttonStyle, borderStyle, frontendOps, frontendRule, resolveFree, freePatch, BP_ORDER, renderRoot, onCanvas,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = LB;

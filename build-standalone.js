@@ -20,6 +20,9 @@ const safeStyle = (css) => css.replace(/<\/style/gi, '<\\/style');
 
 function inline(htmlFile, outFile) {
   let html = read(htmlFile);
+  const skill = read('.agents/skills/frontend-design/SKILL.md').replace(/\r\n/g, '\n')
+    .replace(/^---\n[\s\S]*?\n---\n/, '').trim();
+  if (!skill) throw new Error('缺少前端设计 Skill');
 
   html = html.replace(/[ \t]*<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>\r?\n?/g, (m, href) => {
     const css = read(href);
@@ -27,7 +30,7 @@ function inline(htmlFile, outFile) {
   });
 
   html = html.replace(/[ \t]*<script\s+src="([^"]+)"><\/script>\r?\n?/g, (m, src) => {
-    const js = read(src);
+    const js = read(src).replace('/* EMBED_FRONTEND_DESIGN */ null', () => JSON.stringify(skill));
     return '<script data-src="' + src + '">\n' + safeScript(js) + '\n</script>\n';
   });
 

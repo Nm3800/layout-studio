@@ -78,6 +78,7 @@
 }
 
 .lb-heading {
+  text-wrap: balance;
   margin: 0;
   min-width: 0;
   font-weight: 600;
@@ -160,7 +161,13 @@
 .lb-btn-primary { background: var(--accent); color: var(--accent-fg); }
 .lb-btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
 .lb-btn-ghost { background: transparent; color: var(--text); }
+.lb-btn-gradient { background: linear-gradient(115deg,#7550ed,#2463ec); color: white; }
+.lb-btn-pill { border-radius: 9999px; background: var(--accent); color: var(--accent-fg); }
+.lb-btn-soft { background: var(--accent-soft); color: var(--accent); }
+.lb-btn-black { background: #17181c; color: white; }
+.lb-btn-danger { background: #cb3545; color: white; }
 .lb-btn-full { width: 100%; }
+.lb-logo { display: block; width: auto; max-width: 100%; height: auto; align-self: flex-start; object-fit: contain; }
 
 .lb-input-wrap {
   display: flex;
@@ -228,6 +235,8 @@
 .lb-badge-neutral { background: var(--surface-2); color: var(--muted); }
 
 .lb-divider {
+  position: relative;
+  overflow: visible;
   width: 100%;
   margin: 0;
   border: none;
@@ -235,6 +244,7 @@
 }
 
 /* Editor interaction overlays inside the canvas */
+.lb-divider::before { content: ""; position: absolute; inset: -7px 0; }
 .lb-scene [data-node-id] { cursor: grab; }
 .lb-scene [data-node-id]:hover { cursor: grab; }
 
@@ -250,11 +260,16 @@
   border-radius: 2px;
 }
 
-.lb-scene .lb-root-inner.is-selected { outline-offset: -3px; border-radius: 0; }
+.lb-scene .lb-root-inner.is-selected, .lb-scene .lb-root.is-hover { outline: none; }
+.lb-scene .is-locked, .lb-scene .is-locked [data-node-id],
+.lb-scene .is-locked:hover, .lb-scene .is-locked [data-node-id]:hover { cursor: default; }
+.lb-scene .is-locked.is-selected, .lb-scene .is-locked .is-selected { outline: 1.5px dashed #8791a2; }
 .lb-scene .is-dragging { opacity: 0.3; }
 .lb-scene .is-drop-target { outline: 1.5px dashed #6366f1; outline-offset: -2px; border-radius: 4px; }
 
+.lb-scene .lb-custom-size { font-size: var(--type-size); }
 @container (max-width: 640px) {
+  .lb-scene .lb-custom-size { font-size: var(--type-size-mobile); }
   .lb-h1 { font-size: 28px; }
   .lb-h2 { font-size: 24px; }
   .lb-h3 { font-size: 20px; }

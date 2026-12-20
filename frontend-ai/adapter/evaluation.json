@@ -1,0 +1,486 @@
+{
+  "base": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+  "examples": 1921,
+  "seed": 8531,
+  "epochs": 2,
+  "batch": 7,
+  "steps": 550,
+  "trainable": 4358144,
+  "last20_loss": 0.0005809581372886897,
+  "heldout": 36,
+  "before": 0,
+  "after": 36,
+  "results": [
+    {
+      "command": "给网站加个顶部导航",
+      "expected": {
+        "add": "nav"
+      },
+      "response": {
+        "add": "nav"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"add_header\",\n  \"content\": {\n    \"title\": \"我的网站\",\n    \"links\": [\n      {\n        \"text\": \"首页\",\n       "
+    },
+    {
+      "command": "我想要一个邮箱加密码的登录表单",
+      "expected": {
+        "add": "login"
+      },
+      "response": {
+        "add": "login"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"form\",\n  \"name\": \"loginForm\",\n  \"fields\": [\n    {\n      \"type\": \"input\",\n      \"name\": \"email\",\n"
+    },
+    {
+      "command": "加一组展示关键指标的统计卡片",
+      "expected": {
+        "add": "stats"
+      },
+      "response": {
+        "add": "stats"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"add\",\n  \"component\": \"StatisticalCard\",\n  \"props\": {\n    \"title\": \"关键指标\",\n    \"data\": [\n      {"
+    },
+    {
+      "command": "插入一个常见问题列表",
+      "expected": {
+        "add": "faq"
+      },
+      "response": {
+        "add": "faq"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"insert\",\n  \"type\": \"list\",\n  \"items\": [\n    {\n      \"text\": \"如何安装软件？\"\n    },\n    {\n     "
+    },
+    {
+      "command": "请在末尾放置一个邮件订阅表单",
+      "expected": {
+        "add": "subscribe"
+      },
+      "response": {
+        "add": "subscribe"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"form\",\n  \"name\": \"subscribeForm\",\n  \"fields\": [\n    {\n      \"type\": \"text\",\n      \"label\": \"Name\",\n"
+    },
+    {
+      "command": "给页面补一个版权页脚",
+      "expected": {
+        "add": "footer"
+      },
+      "response": {
+        "add": "footer"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"add\",\n  \"type\": \"footer\",\n  \"content\": {\n    \"text\": \"版权所有 © 2023 公司名称\"\n"
+    },
+    {
+      "command": "添加一个三列的价格对比区",
+      "expected": {
+        "add": "pricing"
+      },
+      "response": {
+        "add": "pricing"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"add\",\n  \"component\": \"PriceComparisonZone\"\n}\n```"
+    },
+    {
+      "command": "设计一个联系我们的表单",
+      "expected": {
+        "add": "contact"
+      },
+      "response": {
+        "add": "contact"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"form\",\n  \"name\": \"联系我们表单\",\n  \"fields\": [\n    {\n      \"type\": \"text\",\n      \"label\": \"姓名"
+    },
+    {
+      "command": "我需要一个四栏网格",
+      "expected": {
+        "add": "grid4"
+      },
+      "response": {
+        "add": "grid4"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"grid\",\n  \"columns\": 4,\n  \"rows\": 1\n}\n```"
+    },
+    {
+      "command": "把主色调设成紫色",
+      "expected": {
+        "theme": {
+          "accent": "violet"
+        }
+      },
+      "response": {
+        "theme": {
+          "accent": "violet"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"set_color\",\n  \"color\": \"#800080\"\n}\n```"
+    },
+    {
+      "command": "请开启深色模式",
+      "expected": {
+        "theme": {
+          "mode": "dark"
+        }
+      },
+      "response": {
+        "theme": {
+          "mode": "dark"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"toggleDarkMode\"\n}\n```"
+    },
+    {
+      "command": "标题居中并加粗",
+      "expected": {
+        "heading": {
+          "weight": "bold",
+          "align": "center"
+        }
+      },
+      "response": {
+        "heading": {
+          "align": "center",
+          "weight": "bold"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"layout\",\n  \"action\": \"centerText\",\n  \"text\": \"标题\",\n  \"fontWeight\": \"bold\"\n}\n```"
+    },
+    {
+      "command": "主标题改为春日花园",
+      "expected": {
+        "heading": {
+          "text": "春日花园"
+        }
+      },
+      "response": {
+        "heading": {
+          "text": "春日花园"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"changeTitle\",\n  \"title\": \"春日花园\"\n}\n```"
+    },
+    {
+      "command": "把按钮文字换成查看作品",
+      "expected": {
+        "button": {
+          "text": "查看作品"
+        }
+      },
+      "response": {
+        "button": {
+          "text": "查看作品"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"changeText\",\n  \"target\": {\n    \"selector\": \".button-text\"\n  },\n  \"value\": \"查看作品\"\n}\n```"
+    },
+    {
+      "command": "页面内边距改为 32px",
+      "expected": {
+        "page": {
+          "pad": 32
+        }
+      },
+      "response": {
+        "page": {
+          "pad": 32
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"modify\",\n  \"target\": {\n    \"selector\": \".page-container\"\n  },\n  \"properties\": {\n    \"padding-top\": \"32px"
+    },
+    {
+      "command": "让按钮占满整行",
+      "expected": {
+        "button": {
+          "width": "full"
+        }
+      },
+      "response": {
+        "button": {
+          "width": "full"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"layout\",\n  \"action\": {\n    \"name\": \"setLayout\",\n    \"params\": {\n      \"elementId\": \"buttonElement\",\n      \""
+    },
+    {
+      "command": "把区块间距调整成 24 像素",
+      "expected": {
+        "page": {
+          "gap": 24
+        }
+      },
+      "response": {
+        "page": {
+          "gap": 24
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"adjustSpacing\",\n  \"parameters\": {\n    \"spacing\": 24,\n    \"unit\": \"px\"\n  }\n}\n```"
+    },
+    {
+      "command": "把正文改成每周一次精选推荐",
+      "expected": {
+        "text": {
+          "text": "每周一次精选推荐"
+        }
+      },
+      "response": {
+        "text": {
+          "text": "每周一次精选推荐"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"update\",\n  \"target\": \"text\",\n  \"value\": \"每周一次精选推荐\"\n}\n```"
+    },
+    {
+      "command": "切换成无衬线字体",
+      "expected": {
+        "theme": {
+          "font": "sans"
+        }
+      },
+      "response": {
+        "theme": {
+          "font": "sans"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"change_font\",\n  \"font_family\": \"Arial\"\n}\n```"
+    },
+    {
+      "command": "给我做个搜索条",
+      "expected": {
+        "add": "search"
+      },
+      "response": {
+        "add": "search"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"search_bar\",\n  \"label\": \"搜索\"\n}\n```"
+    },
+    {
+      "command": "能帮我做一枚渐变按钮吗",
+      "expected": {
+        "add": "button",
+        "variant": "gradient"
+      },
+      "response": {
+        "add": "button",
+        "variant": "gradient"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"button\",\n  \"properties\": {\n    \"text\": \"渐变按钮\",\n    \"background\": {\n      \"gradient\": [\n        { \"color\":"
+    },
+    {
+      "command": "新建个胶囊按钮",
+      "expected": {
+        "add": "button",
+        "variant": "pill"
+      },
+      "response": {
+        "add": "button",
+        "variant": "pill"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"button\",\n  \"label\": \"胶囊按钮\",\n  \"style\": {\n    \"shape\": \"circular\"\n  }\n}\n```"
+    },
+    {
+      "command": "加上一个描边按钮",
+      "expected": {
+        "add": "button",
+        "variant": "secondary"
+      },
+      "response": {
+        "add": "button",
+        "variant": "secondary"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"add\",\n  \"type\": \"button\",\n  \"label\": \"描边\",\n  \"position\": {\n    \"x\": 10,\n   "
+    },
+    {
+      "command": "把这个按钮改为红色",
+      "expected": {
+        "button": {
+          "variant": "danger"
+        }
+      },
+      "response": {
+        "button": {
+          "variant": "danger"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"changeStyle\",\n  \"target\": {\n    \"selector\": \".button\"\n  },\n  \"style\": {\n    \"color\": \"#FF000"
+    },
+    {
+      "command": "给它加圈边框",
+      "expected": {
+        "selected": {
+          "border": true
+        }
+      },
+      "response": {
+        "selected": {
+          "border": true
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"add_border\",\n  \"border_style\": \"solid\",\n  \"border_width\": \"1px\",\n  \"color\": \"#000\"\n}\n```"
+    },
+    {
+      "command": "去除这个元素的边框",
+      "expected": {
+        "selected": {
+          "border": false
+        }
+      },
+      "response": {
+        "selected": {
+          "border": false
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"removeBorder\",\n  \"elementId\": \"yourElementId\"\n}\n```"
+    },
+    {
+      "command": "把整页变成个人作品集",
+      "expected": {
+        "layout": "portfolio"
+      },
+      "response": {
+        "layout": "portfolio"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"change_page_layout\",\n  \"layout\": {\n    \"type\": \"personal_works_set\"\n  }\n}\n```"
+    },
+    {
+      "command": "我想重新做个产品落地页",
+      "expected": {
+        "layout": "landing"
+      },
+      "response": {
+        "layout": "landing"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"rebuild\",\n  \"type\": \"page\",\n  \"name\": \"product_landing_page\"\n}\n```"
+    },
+    {
+      "command": "给我生成一个商标",
+      "expected": {
+        "add": "logo"
+      },
+      "response": {
+        "add": "logo"
+      },
+      "correct": true,
+      "baseline": "{\n  \"type\": \"generate商标\",\n  \"parameters\": {\n    \"name\": \"我的品牌名称\",\n    \"description\": \"描述你的品牌，包括产品或服务的特色和目标"
+    },
+    {
+      "command": "请帮我的品牌创作一枚标志",
+      "expected": {
+        "add": "logo"
+      },
+      "response": {
+        "add": "logo"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"createLogo\",\n  \"parameters\": {\n    \"brandName\": \"您的品牌名称\",\n    \"colorScheme\": \"您的颜色方案\",\n    \"logo"
+    },
+    {
+      "command": "给页头来个 Logo",
+      "expected": {
+        "add": "logo"
+      },
+      "response": {
+        "add": "logo"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"add\",\n  \"type\": \"image\",\n  \"position\": {\n    \"x\": 0,\n    \"y\": 0\n  },\n "
+    },
+    {
+      "command": "帮我做一枚小图标",
+      "expected": {
+        "add": "icon"
+      },
+      "response": {
+        "add": "icon"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"type\": \"icon\",\n  \"name\": \"small_icon\"\n}\n```"
+    },
+    {
+      "command": "用极光科技做一个商标",
+      "expected": {
+        "add": "logo",
+        "label": "极光科技"
+      },
+      "response": {
+        "add": "logo",
+        "label": "极光科技"
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"create\",\n  \"type\": \"brand\",\n  \"name\": \"极光科技\",\n  \"description\": \"极光科技是一个专注于移动应用开发"
+    },
+    {
+      "command": "把商标文字换成林间书屋",
+      "expected": {
+        "logo": {
+          "text": "林间书屋"
+        }
+      },
+      "response": {
+        "logo": {
+          "text": "林间书屋"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"replace\",\n  \"target\": {\n    \"type\": \"text\",\n    \"selector\": \".logo-text\"\n  },\n  \"value\": \"林间"
+    },
+    {
+      "command": "标志改成波浪造型",
+      "expected": {
+        "logo": {
+          "motif": "wave"
+        }
+      },
+      "response": {
+        "logo": {
+          "motif": "wave"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"change\",\n  \"type\": \"layout\",\n  \"target\": \"logo\",\n  \"value\": {\n    \"shape\": \"wave\"\n  }\n}\n"
+    },
+    {
+      "command": "Logo 换为紫色",
+      "expected": {
+        "logo": {
+          "fill": "violet"
+        }
+      },
+      "response": {
+        "logo": {
+          "fill": "violet"
+        }
+      },
+      "correct": true,
+      "baseline": "```json\n{\n  \"action\": \"change_color\",\n  \"target\": \"logo\",\n  \"color\": \"#800080\"\n}\n```"
+    }
+  ]
+}
