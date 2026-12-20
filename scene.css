@@ -1,0 +1,266 @@
+/* ==========================================================================
+   Layout Studio — 场景渲染样式（画布内容 + 选中/拖拽交互态 + 容器查询响应式）
+   桌面版与手机版共用：index.html 与 mobile.html 都先引入本文件。
+   ========================================================================== */
+/* --------------------------------------------------------------------------
+   Scene rendering (canvas content, themed by scene tokens)
+   -------------------------------------------------------------------------- */
+.lb-scene {
+  width: 100%;
+  min-height: 520px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.5;
+  container-type: inline-size;
+}
+
+.lb-scene *,
+.lb-scene *::before,
+.lb-scene *::after { box-sizing: border-box; }
+
+.lb-root {
+  display: block;
+  width: 100%;
+  min-height: 520px;
+}
+
+.lb-root-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  min-height: 520px;
+}
+
+/* 容器都是自由定位元素的包含块（绝对定位坐标相对其内边距盒左上角） */
+.lb-stack,
+.lb-grid { position: relative; }
+
+/* 自由定位：脱离排版流，坐标由行内 left/top/width 决定 */
+.lb-scene .lb-free {
+  position: absolute;
+  margin: 0 !important;
+  max-width: none !important;
+  z-index: 1;
+}
+
+.lb-stack { display: flex; flex-wrap: nowrap; }
+.lb-stack > * { min-width: 0; }
+.lb-grid { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
+.lb-root-inner > .lb-stack,
+.lb-root-inner > .lb-grid { width: 100%; }
+.lb-root-inner > .lb-free { width: auto; }
+
+.lb-stack:empty,
+.lb-grid:empty {
+  min-height: 64px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.lb-surface-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.lb-surface-muted {
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+
+.lb-surface-accentSoft {
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+
+.lb-heading {
+  margin: 0;
+  min-width: 0;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+.lb-h1 { font-size: 40px; line-height: 1.15; }
+.lb-h2 { font-size: 32px; line-height: 1.2; letter-spacing: -0.015em; }
+.lb-h3 { font-size: 24px; line-height: 1.25; letter-spacing: -0.01em; }
+.lb-h4 { font-size: 20px; line-height: 1.35; letter-spacing: -0.01em; }
+
+.lb-scene[data-font="serif"] .lb-heading { letter-spacing: 0; }
+
+.lb-text {
+  margin: 0;
+  min-width: 0;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+.lb-text-sm { font-size: 14px; line-height: 1.6; }
+.lb-text-base { font-size: 16px; line-height: 1.65; }
+.lb-text-lg { font-size: 18px; line-height: 1.6; }
+.lb-tone-muted { color: var(--muted); }
+.lb-tone-accent { color: var(--accent); }
+.lb-ta-center { text-align: center; }
+
+/* 字重（Heading 默认 600、Text 默认 400；显式 class 覆盖） */
+.lb-heading.lb-w-normal, .lb-text.lb-w-normal { font-weight: 400; }
+.lb-heading.lb-w-medium, .lb-text.lb-w-medium { font-weight: 600; }
+.lb-heading.lb-w-bold, .lb-text.lb-w-bold { font-weight: 700; }
+
+/* 自由摆放拖动期间：在元素原来的排版位置保留一个虚线占位，避免兄弟元素跳动 */
+.lb-free-slot {
+  flex: none;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1.5px dashed rgba(79, 70, 229, 0.5);
+  background: rgba(79, 70, 229, 0.05);
+  pointer-events: none;
+}
+
+/* 容器内全部子元素都被拖成自由定位后：由 JS 写入保底高度并加此标记（防止容器塌缩） */
+.lb-stack.lb-has-free-only,
+.lb-grid.lb-has-free-only { /* min-height 由行内样式给出 */ }
+
+/* 双击文字原位编辑 */
+.lb-scene .is-inline-edit {
+  outline: 2px dashed #4f46e5 !important;
+  outline-offset: 3px;
+  border-radius: 4px;
+  background: rgba(79, 70, 229, 0.06);
+  cursor: text !important;
+  caret-color: #4f46e5;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.lb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 20px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  width: fit-content;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.lb-btn-primary { background: var(--accent); color: var(--accent-fg); }
+.lb-btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+.lb-btn-ghost { background: transparent; color: var(--text); }
+.lb-btn-full { width: 100%; }
+
+.lb-input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+}
+
+.lb-input-label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.lb-input {
+  height: 40px;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  pointer-events: none;
+}
+
+.lb-input::placeholder { color: var(--muted); opacity: 0.9; }
+
+.lb-image {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+
+.lb-image-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border-radius: var(--radius);
+  border: 1.5px dashed var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.lb-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.lb-badge-accent { background: var(--accent-soft); color: var(--accent); }
+.lb-badge-neutral { background: var(--surface-2); color: var(--muted); }
+
+.lb-divider {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+/* Editor interaction overlays inside the canvas */
+.lb-scene [data-node-id] { cursor: grab; }
+.lb-scene [data-node-id]:hover { cursor: grab; }
+
+.lb-scene .is-hover {
+  outline: 1px dashed rgba(79, 70, 229, 0.55);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.lb-scene .is-selected {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.lb-scene .lb-root-inner.is-selected { outline-offset: -3px; border-radius: 0; }
+.lb-scene .is-dragging { opacity: 0.3; }
+.lb-scene .is-drop-target { outline: 1.5px dashed #6366f1; outline-offset: -2px; border-radius: 4px; }
+
+@container (max-width: 640px) {
+  .lb-h1 { font-size: 28px; }
+  .lb-h2 { font-size: 24px; }
+  .lb-h3 { font-size: 20px; }
+  .lb-h4 { font-size: 18px; }
+  .lb-text-lg { font-size: 16px; }
+  .lb-grid { grid-template-columns: 1fr !important; }
+  .lb-stack { flex-wrap: wrap; }
+  .lb-root-pad-lg { padding: 40px 20px !important; }
+}

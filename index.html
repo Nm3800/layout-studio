@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Layout Studio — 自由拖拽的 AI 布局工作台</title>
+  <link rel="stylesheet" href="scene.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">L</div>
+        <div class="brand-name">Layout Studio</div>
+      </div>
+
+      <div class="topbar-tools">
+        <button id="btnUndo" class="icon-btn" type="button" title="撤销 (Ctrl/⌘+Z)"></button>
+        <button id="btnRedo" class="icon-btn" type="button" title="重做 (Ctrl/⌘+Shift+Z)"></button>
+        <div class="seg" id="modeSeg" role="group" aria-label="拖动方式">
+          <button class="seg-btn is-active" data-mode="free" type="button" title="自由摆放：把元素拖到任意位置">自由</button>
+          <button class="seg-btn" data-mode="flow" type="button" title="排序：把元素插到列表或网格的某个位置">排序</button>
+        </div>
+        <span class="v-divider bp-only"></span>
+        <div class="seg bp-seg" id="bpSeg" role="group" aria-label="画布宽度">
+          <button class="seg-btn is-active" data-bp="desktop" type="button">桌面</button>
+          <button class="seg-btn" data-bp="tablet" type="button">平板</button>
+          <button class="seg-btn" data-bp="mobile" type="button">手机</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btnAi" class="ghost-btn" type="button" title="API 接口设置（可选，不填也能用）">API 设置</button>
+        <button id="btnExport" class="primary-btn" type="button">导出代码</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="left-panel" id="leftPanel" aria-label="添加与风格">
+        <div class="panel-head">
+          <h3 class="panel-title">添加与风格</h3>
+          <button class="sheet-close" type="button" data-close-sheet aria-label="关闭"></button>
+        </div>
+        <div class="panel-scroll">
+          <section class="panel-section">
+            <div class="section-head">
+              <h3>组件</h3>
+              <span class="section-hint">点击添加 · 可拖入画布</span>
+            </div>
+            <div id="palette" class="palette-grid"></div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-head">
+              <h3>模板</h3>
+              <span class="section-hint">点击载入 · 可撤销</span>
+            </div>
+            <div id="templates" class="template-list"></div>
+            <div class="tpl-actions">
+              <button id="btnReset" class="link-act" type="button" title="恢复为默认的 SaaS 落地页模板（可撤销）">恢复默认模板</button>
+              <span class="link-act-sep">·</span>
+              <button id="btnClear" class="link-act" type="button" title="清空画布，只留一张空白页面（可撤销）">清空画布</button>
+            </div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-head">
+              <h3>草稿</h3>
+              <span class="section-hint">存在本机 · 最多 10 份</span>
+            </div>
+            <button id="btnSaveDraft" class="wide-btn draft-save" type="button">＋ 保存当前为草稿</button>
+            <div id="draftList" class="draft-list"></div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-head">
+              <h3>画布宽度</h3>
+              <span class="section-hint">自由位置按断点保存</span>
+            </div>
+            <div id="bpPanel"></div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-head">
+              <h3>主题</h3>
+            </div>
+            <div id="themePanel"></div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-head">
+              <h3>API 接口</h3>
+              <span class="section-hint">可选，不用填</span>
+            </div>
+            <button id="apiEntry" class="api-entry" type="button">
+              <span class="api-entry-dot"></span>
+              <span id="apiStatus" class="api-entry-text">未配置 · 本地规则</span>
+              <span class="api-entry-go">设置</span>
+            </button>
+          </section>
+
+          <div class="tip-card" id="tipCard">
+            <kbd>自由</kbd> 拖动元素放到任意位置 · 按住 <kbd>Alt</kbd> 临时关吸附<br />
+            <kbd>Shift 点击</kbd> 多选一起拖 · 方向键 1px 微调（Shift 10px）<br />
+            <kbd>双击文字</kbd> 原位改字 · <kbd>Ctrl 滚轮 / 双指</kbd> 缩放画布<br />
+            <kbd>排序</kbd> 按插入位重排 · <kbd>Delete</kbd> 删除 · <kbd>Ctrl/⌘ Z</kbd> 撤销
+          </div>
+        </div>
+      </aside>
+
+      <section class="center-panel">
+        <div class="command-bar">
+          <span class="cmd-icon" id="cmdIcon"></span>
+          <input id="cmdInput" type="text" autocomplete="off" spellcheck="false"
+            placeholder="说一句，例如：把标题改成 让协作更简单" />
+          <button id="cmdMode" class="cmd-mode" type="button" title="API 接口设置"></button>
+          <button id="cmdRun" class="cmd-run" type="button">执行</button>
+        </div>
+        <div id="cmdSuggest" class="cmd-suggest"></div>
+
+        <div class="canvas-toolbar">
+          <span id="bpLabel">桌面画布</span>
+          <span class="meta-sep">·</span>
+          <span id="widthLabel">—</span>
+          <span class="zoom-ctl" role="group" aria-label="缩放画布">
+            <button id="zoomOut" type="button" title="缩小画布 (Ctrl+滚轮 / 触屏双指捏合)">−</button>
+            <button id="zoomLabel" type="button" title="点击重置为 100%">100%</button>
+            <button id="zoomIn" type="button" title="放大画布 (Ctrl+滚轮 / 触屏双指捏合)">＋</button>
+          </span>
+          <span class="canvas-tip" id="canvasTip"></span>
+        </div>
+
+        <div id="canvasViewport" class="canvas-viewport">
+          <div id="canvasFrame" class="canvas-frame" data-bp="desktop">
+            <div id="sceneMount"></div>
+            <div id="canvasOverlay" class="canvas-overlay"></div>
+            <div id="resizeHandles" class="resize-handles" aria-hidden="true"></div>
+            <button id="dragHandle" class="drag-handle" type="button" tabindex="-1" aria-label="按住拖动选中元素"></button>
+          </div>
+        </div>
+
+        <div id="mobileDock" class="mobile-dock">
+          <span id="dockLabel" class="dock-label">页面</span>
+          <button id="dockAdd" class="dock-btn" type="button">＋ 添加与风格</button>
+          <button id="dockProps" class="dock-btn is-primary" type="button">属性</button>
+        </div>
+      </section>
+
+      <aside class="right-panel" id="rightPanel" aria-label="属性">
+        <div class="panel-head">
+          <h3 class="panel-title">属性</h3>
+          <span id="selChip" class="sel-chip">页面</span>
+          <button class="sheet-close" type="button" data-close-sheet aria-label="关闭"></button>
+        </div>
+        <div id="propsBody" class="props-body"></div>
+      </aside>
+    </main>
+
+    <div id="sheetMask" class="sheet-mask"></div>
+    <div id="dragLayer" class="drag-layer"></div>
+    <div id="toastLayer" class="toast-layer"></div>
+    <div id="modalRoot"></div>
+  </div>
+
+  <script src="scene.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
