@@ -3,12 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Layout Studio — 像画画一样，拖出你的网页布局</title>
-  <meta name="description" content="Layout Studio 是一个长在浏览器里的可视化布局工作台：按住任意元素就能拖到任意位置，松手自动吸附；支持多选对齐、三套断点、画布缩放、双击改字、一句话 AI 指令，并一键导出 React + Tailwind 代码。" />
+  <title>Layout Studio · 开源可视化网页编辑器，导出 React + Tailwind CSS</title>
+  <meta name="description" content="用中文指令生成登录栏，在画布上拖动、吸附对齐，预览手机布局并导出 React 和 Tailwind CSS。Layout Studio 开源免费，支持单文件离线使用，可选接入 DeepSeek。" />
+  <link rel="canonical" href="https://nm3800.github.io/layout-studio/" />
   <meta name="theme-color" content="#f6f7fc" />
-  <meta property="og:title" content="Layout Studio — 像画画一样，拖出你的网页布局" />
-  <meta property="og:description" content="自由拖拽的网页布局工作台：拖动即排版，一句话改布局，导出 React + Tailwind。" />
+  <meta property="og:title" content="Layout Studio · 从画布到 React + Tailwind CSS" />
+  <meta property="og:description" content="在浏览器里用中文改布局，拖动每个元素，导出可编辑的前端代码。免注册，可离线使用。" />
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:url" content="https://nm3800.github.io/layout-studio/" />
+  <meta property="og:image" content="https://nm3800.github.io/layout-studio/assets/layout-studio.png" />
+  <meta property="og:image:width" content="1600" />
+  <meta property="og:image:height" content="800" />
+  <meta property="og:image:alt" content="Layout Studio 作品集画布、组件库和设计属性面板" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://nm3800.github.io/layout-studio/assets/layout-studio.png" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Layout Studio",
+      "url": "https://nm3800.github.io/layout-studio/demo.html",
+      "image": "https://nm3800.github.io/layout-studio/assets/layout-studio.png",
+      "description": "自由拖拽和中文指令驱动的网页布局编辑器，支持导出 React 与 Tailwind CSS。",
+      "inLanguage": "zh-CN",
+      "applicationCategory": "DesignApplication",
+      "operatingSystem": "Any",
+      "license": "https://github.com/Nm3800/layout-studio/blob/main/LICENSE",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
+    }
+  </script>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <script>document.documentElement.classList.add('js');</script>
   <style>
@@ -22,14 +46,14 @@
       --muted-2: #7c8aa0;
       --line: rgba(15, 23, 42, 0.08);
       --line-strong: rgba(15, 23, 42, 0.14);
-      --brand: #4f46e5;
+      --brand: #5548df;
       --brand-2: #6366f1;
       --brand-3: #7c3aed;
       --cyan: #06b6d4;
       --pink: #ec4899;
-      --bg: #f6f7fc;
+      --bg: #fafbfe;
       --card: rgba(255, 255, 255, 0.78);
-      --radius: 24px;
+      --radius: 16px;
       --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
       --shadow-md: 0 18px 40px -24px rgba(15, 23, 42, 0.28);
       --shadow-lg: 0 44px 80px -36px rgba(30, 27, 75, 0.45);
@@ -55,13 +79,8 @@
     ::selection { background: #4f46e5; color: #fff; }
     .wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
 
-    /* 背景光晕 + 点阵 */
+    /* 背景点阵 */
     .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-    .bg .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.55; }
-    .bg .b1 { width: 720px; height: 720px; left: -220px; top: -320px; background: radial-gradient(circle, rgba(99, 102, 241, 0.5), transparent 65%); }
-    .bg .b2 { width: 620px; height: 620px; right: -200px; top: -180px; background: radial-gradient(circle, rgba(34, 211, 238, 0.38), transparent 65%); }
-    .bg .b3 { width: 560px; height: 560px; right: 8%; top: 34%; background: radial-gradient(circle, rgba(244, 114, 182, 0.24), transparent 65%); }
-    .bg .b4 { width: 640px; height: 640px; left: -180px; top: 62%; background: radial-gradient(circle, rgba(99, 102, 241, 0.24), transparent 65%); }
     .bg .dots {
       position: absolute; inset: 0;
       background-image: radial-gradient(rgba(15, 23, 42, 0.09) 1px, transparent 1px);
@@ -101,20 +120,20 @@
        ============================================================ */
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      height: 44px; padding: 0 20px; border-radius: 999px;
+      height: 44px; padding: 0 20px; border-radius: 10px;
       font-family: inherit; font-size: 15px; font-weight: 650; letter-spacing: 0.01em;
       cursor: pointer; border: 1px solid transparent; white-space: nowrap;
       transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s, background 0.2s, border-color 0.2s, color 0.2s;
     }
     .btn svg { width: 18px; height: 18px; flex: none; }
     .btn-sm { height: 38px; padding: 0 16px; font-size: 14px; }
-    .btn-lg { height: 54px; padding: 0 28px; font-size: 16px; }
+    .btn-lg { height: 48px; padding: 0 22px; font-size: 15px; }
     .btn-primary {
       color: #fff;
-      background: linear-gradient(135deg, #4f46e5 0%, #6366f1 48%, #7c3aed 100%);
-      box-shadow: 0 14px 30px -12px rgba(79, 70, 229, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      background: var(--brand);
+      box-shadow: 0 2px 5px #3421b021;
     }
-    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 20px 36px -12px rgba(79, 70, 229, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+    .btn-primary:hover { background: #453ac8; transform: translateY(-1px); }
     .btn-primary:active { transform: translateY(0); }
     .btn-ghost {
       color: var(--ink); background: rgba(255, 255, 255, 0.72);
@@ -128,8 +147,8 @@
     /* ============================================================
        Hero
        ============================================================ */
-    .hero { position: relative; padding: 56px 0 40px; }
-    .hero-grid { display: grid; grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.18fr); gap: 56px; align-items: center; }
+    .hero { position: relative; padding: 86px 0 60px; }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.25fr); gap: 48px; align-items: center; }
     .eyebrow {
       display: inline-flex; align-items: center; gap: 9px;
       height: 34px; padding: 0 14px 0 11px; border-radius: 999px;
@@ -144,73 +163,33 @@
 
     .hero h1 {
       margin: 22px 0 20px;
-      font-size: clamp(40px, 5.4vw, 72px);
-      line-height: 1.08; letter-spacing: -0.035em; font-weight: 800;
+      font-size: clamp(36px, 4vw, 54px);
+      line-height: 1.2; letter-spacing: -0.035em; font-weight: 800;
       text-wrap: balance;
     }
-    .grad {
-      background: linear-gradient(100deg, #4f46e5 0%, #7c3aed 38%, #0ea5e9 100%);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-      padding-right: 0.04em;
-    }
+    .grad { color: var(--brand); }
     .hero .lead { margin: 0 0 30px; max-width: 33em; font-size: clamp(15.5px, 1.3vw, 17.5px); line-height: 1.85; color: var(--muted); }
     .hero .lead b { color: var(--ink-2); font-weight: 650; }
     .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; }
+    #download { scroll-margin-top: 48vh; }
     .hero-meta { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 26px 0 0; padding: 0; font-size: 13.5px; color: var(--muted-2); }
     .hero-meta li { display: inline-flex; align-items: center; gap: 7px; }
     .hero-meta li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #22d3ee); }
 
-    /* 浏览器窗口效果 */
-    .hero-visual { position: relative; }
+    .hero-visual { display: block; position: relative; }
     .mock {
-      position: relative; border-radius: 18px; overflow: hidden;
-      background: #fff;
-      border: 1px solid rgba(15, 23, 42, 0.1);
-      box-shadow: 0 60px 110px -46px rgba(30, 27, 75, 0.55), 0 24px 44px -32px rgba(15, 23, 42, 0.3), 0 0 0 8px rgba(255, 255, 255, 0.45);
-      transform: perspective(1600px) rotateY(-5deg) rotateX(2.2deg);
-      transform-origin: 60% 40%;
-      transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.5s;
+      border-radius: 14px; overflow: hidden; background: white;
+      border: 1px solid var(--line-strong);
+      box-shadow: 0 20px 50px -14px #191b4326, 0 3px 6px #1d214508;
+      transition: transform .25s ease;
     }
-    .hero-visual:hover .mock { transform: perspective(1600px) rotateY(-1.5deg) rotateX(0.6deg) translateY(-4px); }
-    .mock-bar { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 14px; background: linear-gradient(180deg, #f8faff, #eef2ff); border-bottom: 1px solid rgba(15, 23, 42, 0.07); }
-    .mock-bar .dots { display: inline-flex; gap: 6px; }
-    .mock-bar .dots i { width: 10px; height: 10px; border-radius: 50%; background: #fda4af; }
-    .mock-bar .dots i:nth-child(2) { background: #fcd34d; }
-    .mock-bar .dots i:nth-child(3) { background: #86efac; }
-    .mock-url { flex: 1; max-width: 320px; margin: 0 auto; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: #fff; border: 1px solid rgba(15, 23, 42, 0.08); font-size: 11.5px; color: #7c8aa0; font-family: var(--mono); letter-spacing: 0.01em; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mock-live { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 650; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; padding: 2px 8px; }
-    .mock-live i { width: 6px; height: 6px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18); }
-    .mock-shot { background: #f8fafc; }
-    .mock-shot img { width: 100%; height: auto; }
+    .hero-visual:hover .mock { transform: translateY(-3px); }
+    .mock img { width: 100%; height: auto; }
 
-    .float-card {
-      position: absolute; z-index: 2; display: flex; align-items: center; gap: 11px;
-      padding: 11px 16px 11px 12px; border-radius: 16px;
-      background: rgba(255, 255, 255, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.9);
-      box-shadow: 0 22px 44px -22px rgba(30, 27, 75, 0.5), 0 0 0 1px rgba(15, 23, 42, 0.05);
-      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-      animation: floaty 6s ease-in-out infinite;
-    }
-    .float-card b { display: block; font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
-    .float-card small { display: block; font-size: 11.5px; color: var(--muted-2); line-height: 1.35; white-space: nowrap; }
-    .fc-ic { width: 34px; height: 34px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: #fff; }
-    .fc-ic svg { width: 18px; height: 18px; }
-    .fc-ic.blue { background: linear-gradient(135deg, #6366f1, #4f46e5); }
-    .fc-ic.violet { background: linear-gradient(135deg, #a855f7, #7c3aed); }
-    .fc-ic.pink { background: linear-gradient(135deg, #fb7185, #ec4899); }
-    .float-card.f1 { left: -34px; bottom: 13%; animation-delay: -0.6s; }
-    .float-card.f2 { right: -22px; top: 9%; animation-delay: -2.4s; }
-    .float-card.f3 { right: 4%; bottom: -26px; animation-delay: -4s; }
-    @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
-
-    /* ============================================================
-       数据条
-       ============================================================ */
     .stats { padding: 34px 0 8px; }
     .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-    .stat { padding: 20px 22px; border-radius: 20px; background: rgba(255, 255, 255, 0.62); border: 1px solid var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-    .stat b { display: block; font-size: clamp(26px, 2.6vw, 34px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; background: linear-gradient(120deg, #312e81, #4f46e5 55%, #0ea5e9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .stat { padding: 18px 20px; border-radius: 12px; background: white; border: 1px solid var(--line); }
+    .stat b { display: block; font-size: clamp(22px, 2vw, 26px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; color: var(--ink-2); }
     .stat span { display: block; margin-top: 6px; font-size: 13.5px; color: var(--muted); }
 
     /* ============================================================
@@ -446,8 +425,6 @@
        ============================================================ */
     @media (max-width: 1120px) {
       .hero-grid { gap: 36px; }
-      .float-card.f1 { left: -12px; }
-      .float-card.f2 { right: -10px; }
     }
     @media (max-width: 1040px) {
       .hero-grid { grid-template-columns: 1fr; gap: 44px; }
@@ -457,7 +434,6 @@
       .hero-visual { max-width: 820px; margin: 0 auto; width: 100%; }
       .mock { transform: none; }
       .hero-visual:hover .mock { transform: translateY(-4px); }
-      .float-card.f3 { bottom: -24px; }
       .keys-grid { grid-template-columns: 1fr; gap: 30px; }
       .export-grid { grid-template-columns: 1fr; gap: 34px; }
       .span-5, .span-7 { grid-column: span 6; }
@@ -469,9 +445,6 @@
       .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .steps { grid-template-columns: 1fr; }
       .demo-device { height: 640px; }
-      .float-card.f1 { bottom: -18px; }
-      .float-card.f2 { top: 6px; }
-      .float-card.f3 { display: none; }
     }
     @media (max-width: 680px) {
       .wrap { padding: 0 18px; }
@@ -479,19 +452,11 @@
       .nav-gh span { display: none; }
       .nav-gh { padding: 0 9px; }
       .hero { padding: 34px 0 20px; }
-      .hero h1 { font-size: clamp(36px, 10.4vw, 46px); }
+      .hero h1 { font-size: clamp(32px, 9.8vw, 46px); }
+      .hero-cta .btn-lg { padding-inline: clamp(11px, 4vw, 22px); }
       .btn-lg { height: 50px; padding: 0 22px; font-size: 15px; }
       .hero-visual { padding-bottom: 10px; }
       .mock { border-radius: 14px; box-shadow: 0 34px 60px -30px rgba(30, 27, 75, 0.5), 0 0 0 5px rgba(255, 255, 255, 0.45); }
-      .mock-url { font-size: 10px; }
-      .mock-live { display: none; }
-      .float-card { padding: 8px 11px 8px 8px; border-radius: 13px; gap: 8px; }
-      .float-card small { display: none; }
-      .float-card b { font-size: 12px; }
-      .fc-ic { width: 28px; height: 28px; border-radius: 9px; }
-      .fc-ic svg { width: 15px; height: 15px; }
-      .float-card.f1 { left: -6px; bottom: -16px; }
-      .float-card.f2 { right: -6px; top: -12px; }
       .stats { padding-top: 22px; }
       .stat { padding: 16px; border-radius: 16px; }
       .bento { gap: 12px; }
@@ -510,6 +475,17 @@
       .cta-band { border-radius: 24px; }
     }
 
+    @media (max-width: 362px) {
+      .nav-inner { padding-inline: 12px; gap: 5px; }
+      .nav-cta { gap: 5px; }
+      .nav-gh { padding: 0 5px; }
+      .nav-cta .btn-sm { padding-inline: 10px; }
+      .brand { font-size: 16px; gap: 7px; }
+      .brand-mark { width: 29px; height: 29px; }
+      .hero-cta { gap: 8px; }
+      .hero-cta .btn-lg { font-size: 14px; padding-inline: 10px; }
+      .hero-meta { column-gap: 15px; }
+    }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
@@ -518,12 +494,7 @@
   </style>
 </head>
 <body>
-  <!-- 背景光晕 -->
   <div class="bg" aria-hidden="true">
-    <span class="blob b1"></span>
-    <span class="blob b2"></span>
-    <span class="blob b3"></span>
-    <span class="blob b4"></span>
     <span class="dots"></span>
   </div>
 
@@ -531,17 +502,7 @@
   <header class="nav" id="nav">
     <div class="nav-inner">
       <a class="brand" href="#top" aria-label="Layout Studio 首页">
-        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-          <defs>
-            <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#6366f1"/><stop offset="0.55" stop-color="#4f46e5"/><stop offset="1" stop-color="#22d3ee"/>
-            </linearGradient>
-          </defs>
-          <rect width="64" height="64" rx="16" fill="url(#bm)"/>
-          <rect x="14" y="13" width="16" height="38" rx="5" fill="#fff" fill-opacity="0.96"/>
-          <rect x="35" y="13" width="16" height="17" rx="5" fill="#fff" fill-opacity="0.74"/>
-          <rect x="35" y="34" width="16" height="17" rx="5" fill="#fff" fill-opacity="0.5"/>
-        </svg>
+        <img class="brand-mark" src="assets/favicon.svg" alt="" />
         <span>Layout <em>Studio</em></span>
       </a>
       <nav class="nav-links" aria-label="页面导航">
@@ -565,57 +526,40 @@
     <section class="hero" id="top">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <span class="eyebrow"><span class="pulse"></span>拖动即排版 · 让前端审美跟上想法</span>
-          <h1>像画画一样，<br /><span class="grad">拖出</span>你的网页布局。</h1>
-          <p class="lead">Layout Studio 是一个长在浏览器里的可视化布局工作台：<b>按住任意元素就能拖到任意位置</b>，松手自动吸附对齐；再配上一句话指令和 AI 接口，把「想法 → 可交付前端」变成拖拖拽拽的事。</p>
+          <span class="eyebrow"><span class="pulse"></span>开源可视化网页编辑器</span>
+          <h1>拖出网页布局，<br />导出 <span class="grad">React</span> 代码</h1>
+          <p class="lead">输入「给我一个登录栏」，把它拖到合适的位置。切到手机预览，再导出 React 组件和 Tailwind CSS 样式。</p>
           <div class="hero-cta">
             <a class="btn btn-primary btn-lg" href="demo.html" target="_blank" rel="noopener">
               立即在线体验
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
-            <a class="btn btn-ghost btn-lg" href="#demo">在页面内预览</a>
+            <a class="btn btn-ghost btn-lg" id="download" href="demo.html" download="layout-studio.html">下载离线版
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+            </a>
           </div>
           <ul class="hero-meta">
-            <li>纯原生 JS · 零依赖</li>
-            <li>单文件可离线</li>
-            <li>导出 React + Tailwind</li>
+            <li>免注册</li>
+            <li>单文件运行</li>
+            <li>可选 DeepSeek</li>
           </ul>
         </div>
 
-        <div class="hero-visual">
+        <a class="hero-visual" href="demo.html" aria-label="打开 Layout Studio 编辑器">
           <div class="mock">
-            <div class="mock-bar">
-              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="mock-url">layout-studio · 自由拖拽的布局工作台</span>
-              <span class="mock-live"><i></i>实时</span>
-            </div>
-            <div class="mock-shot">
-              <img src="assets/screenshot-desktop.svg" width="1440" height="900" alt="Layout Studio 桌面端界面：左侧是组件与模板，中间是画布与一句话指令，右侧是属性面板" fetchpriority="high" />
-            </div>
+            <img src="assets/editor-desktop.png" width="1440" height="900" alt="Layout Studio 编辑器中的设计师作品集模板" fetchpriority="high" />
           </div>
-          <div class="float-card f1" aria-hidden="true">
-            <span class="fc-ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"/><path d="m9 5 3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg></span>
-            <span><b>自由拖动</b><small>拖到任意位置，松手自动吸附</small></span>
-          </div>
-          <div class="float-card f2" aria-hidden="true">
-            <span class="fc-ic violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/></svg></span>
-            <span><b>Ctrl + 滚轮</b><small>50%–150% 缩放画布</small></span>
-          </div>
-          <div class="float-card f3" aria-hidden="true">
-            <span class="fc-ic pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
-            <span><b>双击文字</b><small>原位改字，所见即所得</small></span>
-          </div>
-        </div>
+        </a>
       </div>
     </section>
 
     <!-- ======================== 数据条 ======================== -->
     <section class="stats">
       <div class="wrap stats-grid">
-        <div class="stat" data-reveal><b>13</b><span>内置组件，点一下就能加</span></div>
+        <div class="stat" data-reveal><b>17 种组件</b><span>点选添加或拖进画布</span></div>
         <div class="stat" data-reveal style="--d:.06s"><b>3 套断点</b><span>桌面 / 平板 / 手机各存坐标</span></div>
-        <div class="stat" data-reveal style="--d:.12s"><b>6 向对齐</b><span>多选之后一键对齐整组元素</span></div>
-        <div class="stat" data-reveal style="--d:.18s"><b>100% 本地</b><span>数据只存你的浏览器，刷新还在</span></div>
+        <div class="stat" data-reveal style="--d:.12s"><b>6 向对齐</b><span>支持横向和纵向等距分布</span></div>
+        <div class="stat" data-reveal style="--d:.18s"><b>5 套模板</b><span>作品集、活动、订阅、产品和定价</span></div>
       </div>
     </section>
 
@@ -625,7 +569,7 @@
         <div class="sec-head center" data-reveal>
           <span class="kicker">Live Demo</span>
           <h2>不用安装，现在就能拖。</h2>
-          <p>下面就是完整可用的编辑器：点击选中、按住拖动、双击改字、一行指令改布局都可以直接试。切换到「手机」看看同一份布局在窄屏上的样子。</p>
+          <p>试试双击修改标题，或在底部输入「生成三个不同风格的按钮」。选中一个按钮，按住 Alt 拖动可暂时关闭吸附。</p>
         </div>
 
         <div class="demo-shell" id="demoShell" data-reveal>
@@ -648,7 +592,7 @@
                 <span class="spinner"></span>
                 正在加载编辑器…
               </div>
-              <iframe id="demoFrame" src="demo.html" title="Layout Studio 在线编辑器" loading="lazy"></iframe>
+              <iframe id="demoFrame" src="demo.html" allowfullscreen title="Layout Studio 在线编辑器" loading="lazy"></iframe>
             </div>
           </div>
           <div class="demo-foot">
@@ -665,8 +609,8 @@
       <div class="wrap">
         <div class="sec-head" data-reveal>
           <span class="kicker">Features</span>
-          <h2>不止能自由拖动，还真正好用。</h2>
-          <p>不是只能随便摆：吸附、对齐、层级、断点、撤销、导出，你需要的那套东西都在。</p>
+          <h2>从放置第一个元素到导出页面</h2>
+          <p>随时切换设备尺寸，检查间距和层级。每一步编辑都能撤销。</p>
         </div>
 
         <div class="bento">
@@ -676,7 +620,7 @@
               <span class="ic-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"/><path d="m9 5 3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg></span>
               <h3>自由拖动：想放哪，就放哪</h3>
             </div>
-            <p>按住任意元素直接拖动，立刻脱离文档流停在鼠标下；松手按「元素对齐 / 8px 网格」吸附，青色参考线实时提示。原位自动留占位，兄弟元素不跳动，容器也不会塌缩成一条线。</p>
+            <p>按住元素即可拖动，原位置会保留占位。靠近其他元素时，参考线提示对齐位置，数字显示实际间距。还可切换到 8px 网格吸附。</p>
             <div class="tags">
               <span class="tag">松手吸附</span><span class="tag">参考线</span><span class="tag">占位不塌缩</span><span class="tag">保留正常排版</span>
             </div>
@@ -714,7 +658,7 @@
               <span class="ic-tile cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16"/><rect x="8" y="6" width="11" height="3.2" rx="1.6"/><rect x="8" y="10.4" width="7" height="3.2" rx="1.6"/><rect x="8" y="14.8" width="12" height="3.2" rx="1.6"/></svg></span>
               <h3>多选 · 整组拖 · 一键对齐</h3>
             </div>
-            <p><code>Shift</code> + 点击多选，整组保持相对位置一起移动；选中后一键左 / 水平居中 / 右、上 / 垂直居中 / 下六向对齐，对齐后还能整体撤销。</p>
+            <p>按住 <code>Shift</code> 点击多选，或在图层面板开启多选。选中同一容器的三个以上元素，可在设计属性中水平或垂直等距分布。</p>
             <div class="illus" aria-hidden="true">
               <svg viewBox="0 0 320 118" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <rect x="1" y="1" width="318" height="116" rx="16" fill="#F8FAFC" stroke="#E2E8F0"/>
@@ -770,9 +714,9 @@
           <article class="card span-5" data-reveal>
             <div class="card-top">
               <span class="ic-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></span>
-              <h3>层级与吸附，都听你的</h3>
+              <h3>在图层中管理每个元素</h3>
             </div>
-            <p>拖过的元素自动置顶；选中后可置顶 / 置底 / 上移 / 下移一层，也能用 <code>[</code> <code>]</code> 快捷键调整。吸附支持元素对齐、8px 网格或关闭，按住 <code>Alt</code> 临时关吸附。</p>
+            <p>按 <code>L</code> 锁定图层，按 <code>H</code> 隐藏。在图层面板可恢复显示。使用 <code>[</code> 和 <code>]</code> 调整自由定位元素的叠放顺序。</p>
             <div class="tags"><span class="tag">z-index 可控</span><span class="tag">元素吸附</span><span class="tag">8px 网格</span><span class="tag">Alt 临时关闭</span></div>
           </article>
 
@@ -780,17 +724,17 @@
           <article class="card span-7" data-reveal style="--d:.06s">
             <div class="card-top">
               <span class="ic-tile violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"/></svg></span>
-              <h3>一句话，让布局听懂人话</h3>
+              <h3>用中文添加组件，继续在画布上修改</h3>
             </div>
-            <p>内置本地中文指令解析：「把标题改成…」「换成深色主题」「加个按钮叫立即体验」都不在话下；填入任意 OpenAI 兼容接口后，模型只能返回受约束的 ops，由编辑器校验后应用，不合法自动重试并回退本地规则。</p>
+            <p>离线也能生成表单、改字号、换主题。接入 DeepSeek 后，可以描述一个预约区，指定姓名和电话并排、下方放提交按钮。新生成的每个元素都能独立编辑。</p>
             <div class="illus" aria-hidden="true">
               <div class="prompt-mock">
                 <span class="pm-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/></svg></span>
-                <span class="pm-text">把标题改成 让协作更简单，再加一个按钮</span>
+                <span class="pm-text">给我一个登录栏</span>
                 <span class="pm-mode">本地规则引擎</span>
                 <span class="pm-run">执行</span>
               </div>
-              <div class="prompt-result"><i></i>已修改标题文案，并新增按钮「立即体验」 · 可撤销</div>
+              <div class="prompt-result"><i></i>已添加邮箱、密码和登录按钮，可整体拖动</div>
             </div>
           </article>
 
@@ -798,9 +742,9 @@
           <article class="card span-4" data-reveal>
             <div class="card-top">
               <span class="ic-tile cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
-              <h3>13 种组件，够搭一整页</h3>
+              <h3>17 种组件，够搭一整页</h3>
             </div>
-            <p>横向容器、双列 / 四列网格、卡片、按钮、输入框、图片（支持本地上传）、标题 / 正文（色调与字重）、徽章、分割线，点一下或拖进画布就行。</p>
+            <p>从组件库拖入登录栏、注册表单或搜索栏，整体移动或单独改里面的元素。也可以用容器、网格、图片、商标、文字和按钮自由组合。</p>
             <div class="tags"><span class="tag">Row</span><span class="tag">Grid 2×2</span><span class="tag">Grid 4</span><span class="tag">图片上传</span></div>
           </article>
 
@@ -810,7 +754,7 @@
               <span class="ic-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13H4z"/><path d="M2 3h20v4H2zM10 12h4"/></svg></span>
               <h3>模板 · 草稿 · 导入导出</h3>
             </div>
-            <p>两套现成模板一键载入；最多 10 份本机草稿随时保存、切回、删除；<code>scene.json</code> 可导出、选文件导入或粘贴恢复，每一步都能撤销。</p>
+            <p>选用作品集、大会、订阅、产品或定价模板，最多可存 10 份本机草稿。导出 <code>scene.json</code>，换个设备导入即可继续编辑。</p>
             <div class="tags"><span class="tag">自动保存</span><span class="tag">10 份草稿</span><span class="tag">JSON 导入</span></div>
           </article>
 
@@ -839,7 +783,7 @@
           <div class="step" data-reveal>
             <span class="num">01</span>
             <h3>选组件，或说一句话</h3>
-            <p>从左侧点选 13 种基础组件，或者直接在顶部指令栏输入「做一个登录表单」「把标题改成…」，让规则引擎或 AI 帮你先搭出骨架。</p>
+            <p>从插入面板添加组件，或在底部指令栏输入「生成定价页」「把标题改成夏日计划」。</p>
             <span class="mini">从模板开始也很快 →</span>
           </div>
           <div class="step" data-reveal style="--d:.08s">
@@ -851,7 +795,7 @@
           <div class="step" data-reveal style="--d:.16s">
             <span class="num">03</span>
             <h3>导出代码或先存草稿</h3>
-            <p>满意后点「导出代码」，拿到 React + Tailwind 组件、主题 CSS 和场景 JSON；布局数据还能存成草稿或发给 AI 继续改。</p>
+            <p>点击「预览」查看完整页面。满意后导出 React + Tailwind 组件、主题 CSS 和场景 JSON。</p>
             <span class="mini">导出 React / theme.css / scene.json</span>
           </div>
         </div>
@@ -866,7 +810,7 @@
             <div>
               <span class="kicker">Shortcuts</span>
               <h2>手不用离开键盘。</h2>
-              <p class="keys-lead">常用操作都有快捷键兜底：小幅微调用方向键，精确到像素；改字直接双击；层叠顺序用中括号。所有操作都有撤销，放心试。</p>
+              <p class="keys-lead">按 <code>?</code> 打开快捷键与手势帮助，按 <code>/</code> 开始输入指令，按 <code>P</code> 查看全屏预览。</p>
               <span class="keys-tip"><i></i>撤销 / 重做贯穿每一步操作</span>
             </div>
             <div class="keys-list">
@@ -919,7 +863,7 @@
             <li><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 10-11"/></svg></span><span><b>Page.tsx</b>：React 组件 + Tailwind 工具类，自由定位输出为 <code>absolute</code> 与精确坐标</span></li>
             <li><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 10-11"/></svg></span><span><b>theme.css</b>：颜色、圆角、字体全部 token 化，改一处全站生效</span></li>
             <li><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 10-11"/></svg></span><span><b>scene.json</b>：唯一数据源，可再次导入还原，也可以直接交给模型继续迭代</span></li>
-            <li><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 10-11"/></svg></span><span><b>AI 接口可选</b>：兼容任意 <code>/chat/completions</code> 接口，Key 只存本机浏览器；模型只输出 ops，校验通过才会应用</span></li>
+            <li><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 10-11"/></svg></span><span><b>可选 AI 助手</b> 支持 DeepSeek、本机 LoRA 或兼容接口。使用云端服务会发送指令和页面上下文，可能产生费用。</span></li>
           </ul>
         </div>
 
@@ -1001,7 +945,7 @@
       <div class="wrap">
         <div class="cta-band" data-reveal>
           <h2>把想法拖到位，现在就试试。</h2>
-          <p>打开就能用，不需要注册、不需要安装；所有改动只保存在你的浏览器里，不满意随时撤销。</p>
+          <p>从五套模板中选一套，在浏览器里随时修改和撤销。换设备前导出场景文件，就能接着编辑。</p>
           <div class="cta-actions">
             <a class="btn btn-white btn-lg" href="demo.html" target="_blank" rel="noopener">
               打开在线编辑器
@@ -1021,20 +965,10 @@
     <div class="wrap">
       <div class="foot-grid">
         <div class="foot-brand">
-          <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-            <defs>
-              <linearGradient id="bm-foot" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#6366f1"/><stop offset="0.55" stop-color="#4f46e5"/><stop offset="1" stop-color="#22d3ee"/>
-              </linearGradient>
-            </defs>
-            <rect width="64" height="64" rx="16" fill="url(#bm-foot)"/>
-            <rect x="14" y="13" width="16" height="38" rx="5" fill="#fff" fill-opacity="0.96"/>
-            <rect x="35" y="13" width="16" height="17" rx="5" fill="#fff" fill-opacity="0.74"/>
-            <rect x="35" y="34" width="16" height="17" rx="5" fill="#fff" fill-opacity="0.5"/>
-          </svg>
+          <img class="brand-mark" src="assets/favicon.svg" alt="" />
           <div>
             <b>Layout Studio</b>
-            <span>把布局变回画画 · 完全在浏览器本地运行</span>
+            <span>可视化网页编辑器 · 支持离线使用</span>
           </div>
         </div>
         <nav class="foot-links" aria-label="页脚链接">
